@@ -1,0 +1,2405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NLAG Attendance &amp; Report Generator</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #f4f6f8;
+      color: #1c2733;
+    }
+    .mono-preview {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+    table.hgrid {
+      border-collapse: collapse;
+      background: #ffffff;
+      font-size: 0.84rem;
+      white-space: nowrap;
+      width: 100%;
+    }
+    table.hgrid th,
+    table.hgrid td {
+      border: 1px solid #d9dfe6;
+      padding: 0.45rem 0.65rem;
+      text-align: center;
+    }
+    table.hgrid th {
+      background: #eef1f5;
+      font-weight: 600;
+    }
+    table.hgrid td.lbl,
+    table.hgrid th.lbl {
+      text-align: left;
+      background: #eef1f5;
+      font-weight: 600;
+      position: sticky;
+      left: 0;
+      z-index: 1;
+    }
+    table.hgrid tr.tot td {
+      font-weight: 700;
+      background: #f8fafc;
+    }
+    .areahdr td {
+      background: #dfe6ee;
+      font-weight: 700;
+      text-align: left;
+    }
+    html, body {
+      overflow-x: hidden;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+    }
+    @media (max-width: 640px) {
+      input, select, textarea {
+        font-size: 16px !important;
+      }
+      table.hgrid {
+        font-size: 0.78rem;
+      }
+      table.hgrid th,
+      table.hgrid td {
+        padding: 0.38rem 0.5rem;
+      }
+      table.hgrid td.lbl,
+      table.hgrid th.lbl {
+        max-width: 52vw;
+        white-space: normal;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <!-- AUTHENTICATION VIEW -->
+  <main id="auth-view" class="flex-1 flex items-center justify-center p-3 sm:p-6">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-lg border border-gray-200 overflow-hidden">
+      <!-- Brand Header -->
+      <div class="bg-slate-900 text-white px-6 py-6">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-amber-400/20 border border-amber-300/40 flex items-center justify-center text-amber-300">
+            <i data-lucide="clipboard-check" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h1 class="text-xl font-bold tracking-tight">NLAG Attendance &amp; Reports</h1>
+            <p class="text-xs text-slate-300 mt-0.5">Service Dashboard, Head Count &amp; Absentees Portal</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Auth Tabs -->
+      <div class="flex border-b border-gray-200 bg-gray-50">
+        <button id="tab-login" type="button" class="flex-1 py-3 text-sm font-semibold text-blue-600 border-b-2 border-blue-600 bg-white transition-colors">
+          Sign In
+        </button>
+        <button id="tab-signup" type="button" class="flex-1 py-3 text-sm font-semibold text-gray-500 hover:text-gray-700 border-b-2 border-transparent transition-colors">
+          Create Account
+        </button>
+      </div>
+
+      <!-- Auth Error / Info Banner -->
+      <div id="auth-alert" class="hidden mx-6 mt-5 p-3 rounded-lg text-sm flex items-start gap-2.5"></div>
+
+      <!-- Login Form -->
+      <form id="login-form" class="p-6 space-y-4" novalidate onsubmit="return false;">
+        <div>
+          <label for="login-identifier" class="block text-sm font-medium text-gray-700 mb-1">Username or Phone Number</label>
+          <div class="relative">
+            <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400 pointer-events-none">
+              <i data-lucide="user" class="w-4 h-4"></i>
+            </span>
+            <input id="login-identifier" type="text" required autocapitalize="none" autocorrect="off" autocomplete="username" spellcheck="false" placeholder="e.g., admin, chitra_a1, or 9600571989"
+              class="w-full pl-9 pr-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500" />
+          </div>
+        </div>
+
+        <div>
+          <label for="login-password" class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+          <div class="relative">
+            <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400 pointer-events-none">
+              <i data-lucide="lock" class="w-4 h-4"></i>
+            </span>
+            <input id="login-password" type="password" required autocomplete="current-password" placeholder="Enter your password"
+              class="w-full pl-9 pr-10 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500" />
+            <button type="button" id="toggle-login-pw" aria-label="Toggle password visibility"
+              class="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600">
+              <i data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between text-xs sm:text-sm">
+          <label class="inline-flex items-center gap-2 text-gray-600 cursor-pointer select-none">
+            <input id="remember-me" type="checkbox" checked class="rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
+            Keep me signed in
+          </label>
+          <button type="button" id="fill-demo-btn" class="text-blue-600 hover:text-blue-700 font-medium">
+            Use Demo Admin
+          </button>
+        </div>
+
+        <button type="submit"
+          class="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg text-sm shadow-sm transition-colors flex items-center justify-center gap-2">
+          <i data-lucide="log-in" class="w-4 h-4"></i>
+          Sign In
+        </button>
+
+        <div class="pt-3 border-t border-gray-100 text-xs text-gray-500 bg-gray-50 -mx-6 -mb-6 px-6 py-3.5 leading-relaxed">
+          <span class="font-semibold text-gray-700">Demo Admin:</span>
+          Username <code class="bg-white px-1.5 py-0.5 rounded border border-gray-200 text-gray-800">admin</code> or Phone
+          <code class="bg-white px-1.5 py-0.5 rounded border border-gray-200 text-gray-800">9999999999</code> • Password
+          <code class="bg-white px-1.5 py-0.5 rounded border border-gray-200 text-gray-800">nlag2026</code>
+        </div>
+      </form>
+
+      <!-- Sign Up Form (Wingleaders & Leaders - requires Admin authentication) -->
+      <form id="signup-form" class="hidden p-6 space-y-3.5" novalidate>
+        <div class="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800">
+          Wingleaders &amp; Leaders: submit your username or phone number and password. Only an <strong>Admin</strong> can authenticate your account before you sign in.
+        </div>
+
+        <div>
+          <label for="signup-name" class="block text-xs font-semibold text-gray-700 mb-1">Full Name</label>
+          <input id="signup-name" type="text" required placeholder="e.g., CHITRA"
+            class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="signup-username" class="block text-xs font-semibold text-gray-700 mb-1">Username</label>
+            <input id="signup-username" type="text" placeholder="e.g., chitra_a1"
+              class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label for="signup-phone" class="block text-xs font-semibold text-gray-700 mb-1">Phone Number (10 digits)</label>
+            <input id="signup-phone" type="tel" inputmode="tel" placeholder="9600571989"
+              class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="signup-role" class="block text-xs font-semibold text-gray-700 mb-1">Role</label>
+            <select id="signup-role"
+              class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="Wingleader">Wingleader</option>
+              <option value="Leader">Leader</option>
+              <option value="Coordinator">Coordinator</option>
+            </select>
+          </div>
+          <div id="signup-wing-box">
+            <label for="signup-wing" class="block text-xs font-semibold text-gray-700 mb-1">Your Wing</label>
+            <select id="signup-wing"
+              class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="A1">A1</option>
+              <option value="A2">A2</option>
+              <option value="B">B</option>
+              <option value="C1">C1</option>
+              <option value="C2">C2</option>
+              <option value="D">D</option>
+              <option value="E">E</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="signup-password" class="block text-xs font-semibold text-gray-700 mb-1">Password</label>
+            <input id="signup-password" type="password" required placeholder="Min. 6 characters"
+              class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label for="signup-confirm" class="block text-xs font-semibold text-gray-700 mb-1">Confirm Password</label>
+            <input id="signup-confirm" type="password" required placeholder="Repeat password"
+              class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+        </div>
+
+        <button type="submit"
+          class="w-full py-2.5 px-4 bg-teal-700 hover:bg-teal-800 text-white font-semibold rounded-lg text-sm shadow-sm transition-colors flex items-center justify-center gap-2">
+          <i data-lucide="user-plus" class="w-4 h-4"></i>
+          Submit for Admin Authentication
+        </button>
+      </form>
+    </div>
+  </main>
+
+  <!-- AUTHENTICATED APPLICATION VIEW -->
+  <div id="app-view" class="hidden flex-1 flex flex-col">
+    <!-- Top Authenticated Header -->
+    <header class="bg-slate-900 text-white shadow-sm sticky top-0 z-30">
+      <div class="max-w-5xl mx-auto px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-amber-400/20 border border-amber-300/40 flex items-center justify-center text-amber-300">
+            <i data-lucide="clipboard-check" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <span class="font-bold text-sm sm:text-base tracking-tight">NLAG Attendance</span>
+            <span id="header-date-badge" class="ml-2 hidden sm:inline-block text-xs bg-slate-800 text-amber-300 px-2 py-0.5 rounded-full border border-slate-700"></span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+          <button id="db-status-btn" type="button" title="Live Database Status"
+            class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 flex items-center gap-1.5 transition-colors">
+            <span id="db-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span id="db-status-text">Local Mode</span>
+          </button>
+
+          <button id="history-toggle-btn" type="button"
+            class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 flex items-center gap-1.5 transition-colors">
+            <i data-lucide="bookmark" class="w-3.5 h-3.5"></i>
+            <span>Saved (<span id="saved-count">0</span>)</span>
+          </button>
+
+          <div class="flex items-center gap-2 bg-slate-800/80 border border-slate-700 rounded-lg px-2.5 py-1.5">
+            <div id="user-avatar" class="w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center"></div>
+            <div class="hidden sm:block leading-tight">
+              <div id="user-display-name" class="text-xs font-semibold text-white"></div>
+              <div id="user-display-role" class="text-[11px] text-slate-400"></div>
+            </div>
+          </div>
+
+          <button id="logout-btn" type="button"
+            class="px-3 py-1.5 rounded-lg bg-red-600/90 hover:bg-red-600 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors">
+            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">Sign Out</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Main Navigation Tabs -->
+      <nav id="main-tabs" class="bg-white border-b border-gray-200">
+        <div class="max-w-5xl mx-auto px-2 sm:px-4 flex gap-0.5 sm:gap-1 overflow-x-auto no-scrollbar">
+          <button type="button" data-tab="dash" class="tab-btn px-3 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-gray-500 hover:text-gray-800 whitespace-nowrap">Dashboard</button>
+          <button type="button" data-tab="att" class="tab-btn px-3 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold border-b-2 border-blue-700 text-blue-700 whitespace-nowrap">Attendance</button>
+          <button type="button" data-tab="ppl" class="tab-btn px-3 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-gray-500 hover:text-gray-800 whitespace-nowrap">People</button>
+          <button type="button" data-tab="rep" class="tab-btn px-3 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-gray-500 hover:text-gray-800 whitespace-nowrap">Report</button>
+          <button type="button" data-tab="hist" class="tab-btn px-3 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-gray-500 hover:text-gray-800 whitespace-nowrap">History</button>
+          <button type="button" data-tab="data" class="tab-btn px-3 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-gray-500 hover:text-gray-800 whitespace-nowrap">Data</button>
+          <button id="tab-btn-auth" type="button" data-tab="auth" class="hidden tab-btn px-3 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-gray-500 hover:text-gray-800 whitespace-nowrap">Authentication <span id="pending-auth-badge" class="hidden ml-1 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-amber-100 text-amber-800">0</span></button>
+        </div>
+      </nav>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="max-w-5xl w-full mx-auto px-4 py-5 flex-1">
+      <!-- TAB 0: DASHBOARD -->
+      <section id="v-dash" class="hidden space-y-5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-white p-4 rounded-xl border border-gray-200 shadow-sm max-w-xl">
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1" for="dashDate">Date</label>
+            <input type="date" id="dashDate" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1" for="dashSvc">Service</label>
+            <select id="dashSvc" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+          </div>
+        </div>
+
+        <div>
+          <h2 class="text-base font-bold text-gray-900">Service dashboard</h2>
+          <p class="text-xs text-gray-500 mt-0.5 mb-3">Registered active people for the selected service. The table below shows attendance-present counts and saved headcounts across all wings.</p>
+          <div id="dashCards" class="grid grid-cols-2 md:grid-cols-4 gap-3"></div>
+        </div>
+
+        <div class="bg-white p-4 sm:p-5 rounded-xl border border-gray-200 shadow-sm space-y-3">
+          <h3 class="text-sm font-bold text-gray-900">All services</h3>
+          <div id="dashGrid" class="overflow-x-auto"></div>
+        </div>
+      </section>
+
+      <!-- TAB 1: ATTENDANCE -->
+      <section id="v-att" class="space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1" for="aDate">Date</label>
+            <input type="date" id="aDate" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1" for="aSvc">Service</label>
+            <select id="aSvc" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1" for="aWing">Wing</label>
+            <select id="aWing" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+          </div>
+        </div>
+
+        <div id="aHcBox" class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm w-full sm:max-w-sm">
+          <label class="block text-xs font-semibold text-gray-700 mb-1.5" for="aHc">Headcount for this wing (people seated, not just volunteers)</label>
+          <input type="number" min="0" inputmode="numeric" id="aHc" placeholder="e.g. 190"
+            class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+
+        <div id="aList" class="space-y-2"></div>
+
+        <div class="sticky bottom-2 z-20 bg-white/95 backdrop-blur border border-gray-200 px-3.5 sm:px-4 py-3 rounded-xl shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+          <span id="aCount" class="text-xs sm:text-sm font-semibold text-gray-800 text-center sm:text-left">0 present, 0 absent, 0 unmarked</span>
+          <div class="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
+            <button id="aAll" type="button" class="px-3 py-2.5 sm:py-2 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 text-xs sm:text-sm font-semibold transition-colors">
+              Mark all present
+            </button>
+            <button id="aSave" type="button" class="px-3 sm:px-4 py-2.5 sm:py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs sm:text-sm font-semibold transition-colors">
+              Save attendance
+            </button>
+          </div>
+        </div>
+
+        <!-- Live Calculated Report -->
+        <div class="bg-white p-4 sm:p-5 rounded-xl border border-gray-200 shadow-sm space-y-2">
+          <div>
+            <h2 class="text-sm font-bold text-gray-900">Live calculated report</h2>
+            <p class="text-xs text-gray-500">Uses this wing’s current entries and the saved entries for the other wings.</p>
+          </div>
+          <div id="aCalc" class="overflow-x-auto"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: PEOPLE -->
+      <section id="v-ppl" class="hidden space-y-4">
+        <form id="pForm" class="bg-white p-4 sm:p-5 rounded-xl border border-gray-200 shadow-sm space-y-3" novalidate>
+          <input type="hidden" id="pId" />
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+            <div class="sm:col-span-3">
+              <label class="block text-xs font-semibold text-gray-600 mb-1" for="pName">Name</label>
+              <input id="pName" type="text" placeholder="Full name" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div class="sm:col-span-3">
+              <label class="block text-xs font-semibold text-gray-600 mb-1" for="pPhone">Phone (10 digits)</label>
+              <input id="pPhone" type="tel" inputmode="tel" placeholder="9876543210" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-gray-600 mb-1" for="pService">Service</label>
+              <select id="pService" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-gray-600 mb-1" for="pWing">Wing</label>
+              <select id="pWing" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-gray-600 mb-1" for="pRole">Role</label>
+              <select id="pRole" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 pt-1">
+            <button type="submit" class="px-4 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs sm:text-sm font-semibold transition-colors">
+              Save person
+            </button>
+            <button type="button" id="pCancel" class="px-3 py-2 rounded-lg text-gray-600 hover:text-gray-900 text-xs sm:text-sm font-medium">
+              Clear form
+            </button>
+          </div>
+        </form>
+
+        <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <input id="pQ" type="text" placeholder="Search by name or phone..." aria-label="Search people"
+              class="w-full sm:max-w-sm px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <span id="pTotalCount" class="text-xs font-semibold text-gray-500"></span>
+          </div>
+          <div id="pList" class="overflow-x-auto"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: REPORT -->
+      <section id="v-rep" class="hidden space-y-5">
+        <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+          <div class="sm:col-span-3">
+            <label class="block text-xs font-semibold text-gray-600 mb-1" for="rDate">Date</label>
+            <input type="date" id="rDate" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div class="sm:col-span-3">
+            <label class="block text-xs font-semibold text-gray-600 mb-1" for="rSvc">Service</label>
+            <select id="rSvc" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-gray-600 mb-1" for="rTime">Service time</label>
+            <input type="text" id="rTime" value="12.30pm" aria-label="Service time"
+              class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div class="sm:col-span-4 pb-1">
+            <label class="inline-flex items-center gap-2 text-sm text-gray-700 cursor-pointer select-none">
+              <input type="checkbox" id="rPhone" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
+              Include phone numbers of absentees
+            </label>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <!-- Absentees Report -->
+          <div class="bg-white p-5 rounded-xl border border-gray-200 shadow-sm flex flex-col">
+            <h2 class="text-base font-bold text-gray-900 mb-2">Absentees</h2>
+            <textarea id="rAbsText" rows="16" aria-label="Absentees report"
+              class="mono-preview w-full p-3.5 text-xs sm:text-sm bg-gray-50 border border-gray-300 rounded-lg resize-y focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+            <p class="text-xs text-gray-500 mt-1.5">Copy this message and paste it into WhatsApp.</p>
+            <div class="mt-3 flex flex-wrap gap-2">
+              <button id="rAbsCopy" type="button" class="flex-1 sm:flex-none justify-center px-3.5 py-2.5 sm:py-2 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 text-xs font-semibold flex items-center gap-1.5">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy absentees
+              </button>
+              <button id="rAbsWa" type="button" class="flex-1 sm:flex-none justify-center px-3.5 py-2.5 sm:py-2 rounded-lg bg-green-600 hover:bg-green-700 text-white text-xs font-semibold flex items-center gap-1.5">
+                <i data-lucide="send" class="w-3.5 h-3.5"></i> Send on WhatsApp
+              </button>
+            </div>
+          </div>
+
+          <!-- Head Count + Calculated Report -->
+          <div class="bg-white p-5 rounded-xl border border-gray-200 shadow-sm flex flex-col">
+            <h2 class="text-base font-bold text-gray-900 mb-2">Head count &amp; Calculated Report</h2>
+            <textarea id="rHeadText" rows="16" aria-label="Head count report"
+              class="mono-preview w-full p-3.5 text-xs sm:text-sm bg-gray-50 border border-gray-300 rounded-lg resize-y focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+            <p class="text-xs text-gray-500 mt-1.5">Includes Main Hall, Balcony, Total, and full Calculated Report.</p>
+            <div class="mt-3 flex flex-wrap gap-2">
+              <button id="rHeadCopy" type="button" class="flex-1 sm:flex-none justify-center px-3.5 py-2.5 sm:py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold flex items-center gap-1.5">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy head count
+              </button>
+              <button id="rHeadWa" type="button" class="flex-1 sm:flex-none justify-center px-3.5 py-2.5 sm:py-2 rounded-lg bg-green-600 hover:bg-green-700 text-white text-xs font-semibold flex items-center gap-1.5">
+                <i data-lucide="send" class="w-3.5 h-3.5"></i> Send on WhatsApp
+              </button>
+              <button id="save-report-btn" type="button" class="w-full sm:w-auto justify-center px-3.5 py-2.5 sm:py-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold flex items-center gap-1.5">
+                <i data-lucide="bookmark-check" class="w-3.5 h-3.5"></i> Save to Account
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: HISTORY -->
+      <section id="v-hist" class="hidden space-y-5">
+        <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1" for="hSvc">Service</label>
+            <select id="hSvc" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1" for="hCount">Show last</label>
+            <select id="hCount" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="5">5 dates</option>
+              <option value="9" selected>9 dates</option>
+              <option value="16">16 dates</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="bg-white p-4 sm:p-5 rounded-xl border border-gray-200 shadow-sm space-y-3">
+          <h2 class="text-sm font-bold text-gray-900">Head count, by wing</h2>
+          <div id="hGrid" class="overflow-x-auto"></div>
+        </div>
+
+        <div class="bg-white p-4 sm:p-5 rounded-xl border border-gray-200 shadow-sm space-y-3">
+          <h2 class="text-sm font-bold text-gray-900">Calculated report</h2>
+          <div id="hCalc" class="overflow-x-auto"></div>
+        </div>
+
+        <div class="bg-white p-4 sm:p-5 rounded-xl border border-gray-200 shadow-sm space-y-3">
+          <h2 class="text-sm font-bold text-gray-900">Leaders and counter volunteers, present / absent</h2>
+          <div id="hLeaders" class="overflow-x-auto"></div>
+        </div>
+      </section>
+
+      <!-- TAB 5: DATA -->
+      <section id="v-data" class="hidden space-y-5">
+
+        <!-- Live Database Integration Card -->
+        <div class="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-gray-900">Live Cloud Database Sync</h2>
+              <p class="text-xs text-gray-500 mt-0.5">Connect a Firebase Realtime Database or Supabase project over HTTPS to sync users, roster, attendance, and logs across devices.</p>
+            </div>
+            <span id="db-card-badge" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">Local Only</span>
+          </div>
+
+          <div id="db-error-box" class="hidden p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700"></div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+            <div class="sm:col-span-4">
+              <label class="block text-xs font-semibold text-gray-600 mb-1" for="db-provider">Provider</label>
+              <select id="db-provider" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="firebase">Firebase Realtime DB</option>
+                <option value="supabase">Supabase REST API</option>
+              </select>
+            </div>
+            <div class="sm:col-span-8">
+              <label class="block text-xs font-semibold text-gray-600 mb-1" for="db-url">Database / Project URL (HTTPS)</label>
+              <input id="db-url" type="url" placeholder="https://your-project-default-rtdb.firebaseio.com"
+                class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+            <div class="sm:col-span-8">
+              <label class="block text-xs font-semibold text-gray-600 mb-1" for="db-key">API / Anon Key <span id="db-key-hint" class="font-normal text-gray-400">(optional for open Firebase rules)</span></label>
+              <input id="db-key" type="password" placeholder="Paste key or auth token..."
+                class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div class="sm:col-span-4 pb-1.5">
+              <label class="inline-flex items-center gap-2 text-xs font-medium text-gray-700 cursor-pointer select-none">
+                <input id="db-autosync" type="checkbox" checked class="rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
+                Auto-sync every 15s
+              </label>
+            </div>
+          </div>
+
+          <div id="supabase-sql-box" class="hidden bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-700">Supabase Table Setup (run once in SQL Editor):</span>
+              <button id="copy-sql-btn" type="button" class="text-xs font-semibold text-blue-600 hover:text-blue-800">Copy SQL</button>
+            </div>
+            <pre id="supabase-sql-code" class="mono-preview text-[11px] text-slate-700 overflow-x-auto">create table if not exists nlag_store (id text primary key, data jsonb not null, updated_at timestamptz default now());</pre>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <button id="db-connect-btn" type="button" class="px-4 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs sm:text-sm font-semibold transition-colors">
+              Connect &amp; Sync
+            </button>
+            <button id="db-pull-btn" type="button" class="hidden px-3.5 py-2 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 text-xs font-semibold">
+              Pull Latest
+            </button>
+            <button id="db-push-btn" type="button" class="hidden px-3.5 py-2 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 text-xs font-semibold">
+              Push Local to Cloud
+            </button>
+            <button id="db-disconnect-btn" type="button" class="hidden px-3.5 py-2 rounded-lg border border-red-200 bg-white hover:bg-red-50 text-red-600 text-xs font-semibold">
+              Disconnect
+            </button>
+            <span id="db-last-sync" class="text-xs text-gray-500 ml-auto"></span>
+          </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-4">
+          <div>
+            <h2 class="text-base font-bold text-gray-900">Backup and transfer</h2>
+            <p class="text-xs text-gray-500 mt-1">Data is stored in your browser. Export a JSON backup to transfer records to another device.</p>
+          </div>
+          <div>
+            <button id="dExp" type="button" class="px-4 py-2 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 text-xs sm:text-sm font-semibold">
+              Export JSON
+            </button>
+          </div>
+
+          <div id="dAdmin" class="pt-4 border-t border-gray-200 space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-gray-700 mb-1.5" for="dImp">Import JSON (replaces everything on this device)</label>
+              <input type="file" id="dImp" accept="application/json"
+                class="block w-full max-w-md text-xs text-gray-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" />
+            </div>
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button id="dReseed" type="button" class="px-3.5 py-2 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 text-xs font-semibold">
+                Restore Default Seed Roster
+              </button>
+              <button id="dReset" type="button" class="px-3.5 py-2 rounded-lg border border-red-300 bg-white hover:bg-red-50 text-red-600 text-xs font-semibold">
+                Delete all data on this device
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
+          <h2 class="text-sm font-bold text-gray-900 mb-3">Recent activity</h2>
+          <ul id="dLog" class="space-y-1.5 text-xs text-gray-600"></ul>
+        </div>
+      </section>
+
+      <!-- TAB 6: AUTHENTICATION (ADMIN ONLY) -->
+      <section id="v-auth" class="hidden space-y-5">
+        <div class="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-gray-900">Wingleader &amp; Leader Authentication (Admin Only)</h2>
+              <p class="text-xs text-gray-500 mt-0.5">Only Admins can view and authenticate Wingleaders' and Leaders' usernames, phone numbers, and passwords.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <label for="uQuickFill" class="text-xs font-medium text-gray-600">Quick-fill from roster:</label>
+              <select id="uQuickFill" class="text-xs border border-gray-300 rounded-lg px-2.5 py-1.5 bg-white">
+                <option value="">-- Select person --</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="auth-kpis" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+
+          <form id="admin-user-form" class="grid grid-cols-1 sm:grid-cols-12 gap-3 bg-gray-50 p-3.5 rounded-xl border border-gray-200" novalidate>
+            <div class="sm:col-span-3">
+              <label class="block text-xs font-semibold text-gray-600 mb-1" for="auName">Full Name</label>
+              <input id="auName" type="text" placeholder="e.g., CHITRA" class="w-full px-2.5 py-1.5 border border-gray-300 rounded-lg text-xs bg-white" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-gray-600 mb-1" for="auUsername">Username</label>
+              <input id="auUsername" type="text" placeholder="chitra_a1" class="w-full px-2.5 py-1.5 border border-gray-300 rounded-lg text-xs bg-white" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-gray-600 mb-1" for="auPhone">Phone (10 digits)</label>
+              <input id="auPhone" type="tel" placeholder="9600571989" class="w-full px-2.5 py-1.5 border border-gray-300 rounded-lg text-xs bg-white" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-gray-600 mb-1" for="auRole">Role</label>
+              <select id="auRole" class="w-full px-2.5 py-1.5 border border-gray-300 rounded-lg text-xs bg-white">
+                <option value="Wingleader">Wingleader</option>
+                <option value="Leader">Leader</option>
+                <option value="Coordinator">Coordinator</option>
+                <option value="Admin">Admin</option>
+              </select>
+            </div>
+            <div class="sm:col-span-1">
+              <label class="block text-xs font-semibold text-gray-600 mb-1" for="auWing">Wing</label>
+              <select id="auWing" class="w-full px-2 py-1.5 border border-gray-300 rounded-lg text-xs bg-white">
+                <option value="A1">A1</option>
+                <option value="A2">A2</option>
+                <option value="B">B</option>
+                <option value="C1">C1</option>
+                <option value="C2">C2</option>
+                <option value="D">D</option>
+                <option value="E">E</option>
+                <option value="All">All</option>
+              </select>
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-gray-600 mb-1" for="auPassword">Password</label>
+              <input id="auPassword" type="text" placeholder="Min. 6 chars" class="w-full px-2.5 py-1.5 border border-gray-300 rounded-lg text-xs bg-white" />
+            </div>
+            <div class="sm:col-span-12 flex justify-end">
+              <button type="submit" class="px-4 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold transition-colors">
+                Add &amp; Authenticate User
+              </button>
+            </div>
+          </form>
+
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+            <input id="auth-search" type="search" placeholder="Search name, username, or phone..."
+              class="w-full sm:w-64 px-3 py-2 sm:py-1.5 border border-gray-300 rounded-lg text-xs bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <select id="auth-filter" class="w-full sm:w-auto px-3 py-2 sm:py-1.5 border border-gray-300 rounded-lg text-xs bg-white">
+              <option value="all">All Accounts</option>
+              <option value="pending">Pending Authentication</option>
+              <option value="approved">Authenticated</option>
+              <option value="disabled">Disabled</option>
+              <option value="wingleader">Wingleaders Only</option>
+              <option value="leader">Leaders &amp; Coordinators</option>
+            </select>
+          </div>
+
+          <div id="admin-users-list" class="overflow-x-auto"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- SAVED REPORTS MODAL -->
+  <div id="history-modal" class="hidden fixed inset-0 z-40 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-gray-200 max-w-xl w-full max-h-[85vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-gray-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-gray-900">Saved Reports</h3>
+          <p id="history-subtitle" class="text-xs text-gray-500"></p>
+        </div>
+        <button id="close-history-btn" type="button" class="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="history-list" class="p-5 overflow-y-auto space-y-3 flex-1"></div>
+    </div>
+  </div>
+
+  <!-- IN-PAGE CONFIRMATION MODAL -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-gray-200 max-w-sm w-full p-5 space-y-4">
+      <div>
+        <h3 id="confirm-title" class="text-base font-bold text-gray-900">Confirm action</h3>
+        <p id="confirm-message" class="text-sm text-gray-600 mt-1"></p>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button id="confirm-cancel" type="button" class="px-3.5 py-2 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 text-xs font-semibold">
+          Cancel
+        </button>
+        <button id="confirm-ok" type="button" class="px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold">
+          Confirm
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit User Credentials Modal (Admin Only) -->
+  <div id="edit-user-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+    <div class="bg-white rounded-xl shadow-xl border border-gray-200 max-w-md w-full p-4 sm:p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-gray-900">Edit Credentials</h3>
+        <button id="edit-user-close" type="button" class="text-gray-400 hover:text-gray-600 text-sm font-bold">✕</button>
+      </div>
+      <form id="edit-user-form" class="space-y-3" novalidate>
+        <input id="eu-id" type="hidden" />
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1" for="eu-name">Full Name</label>
+          <input id="eu-name" type="text" required class="w-full px-3 py-1.5 border border-gray-300 rounded-lg text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1" for="eu-role">Role</label>
+            <select id="eu-role" class="w-full px-3 py-1.5 border border-gray-300 rounded-lg text-sm bg-white">
+              <option value="Wingleader">Wingleader</option>
+              <option value="Leader">Leader</option>
+              <option value="Coordinator">Coordinator</option>
+              <option value="Admin">Admin</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1" for="eu-wing">Wing</label>
+            <select id="eu-wing" class="w-full px-3 py-1.5 border border-gray-300 rounded-lg text-sm bg-white">
+              <option value="A1">A1</option>
+              <option value="A2">A2</option>
+              <option value="B">B</option>
+              <option value="C1">C1</option>
+              <option value="C2">C2</option>
+              <option value="D">D</option>
+              <option value="E">E</option>
+              <option value="All">All</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1" for="eu-username">Username</label>
+            <input id="eu-username" type="text" class="w-full px-3 py-1.5 border border-gray-300 rounded-lg text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1" for="eu-phone">Phone (10 digits)</label>
+            <input id="eu-phone" type="tel" class="w-full px-3 py-1.5 border border-gray-300 rounded-lg text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1" for="eu-password">Password</label>
+          <input id="eu-password" type="text" required class="w-full px-3 py-1.5 border border-gray-300 rounded-lg text-sm" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button id="edit-user-cancel" type="button" class="px-3.5 py-2 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 text-xs font-semibold">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold">Save &amp; Authenticate</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_USERS_KEY = 'nlag_users_v2';
+      const STORAGE_SESSION_KEY = 'nlag_session_v2';
+      const STORAGE_PEOPLE_KEY = 'nlag_people_v2';
+      const STORAGE_ATT_KEY = 'nlag_attendance_v2';
+      const STORAGE_AUDIT_KEY = 'nlag_audit_v2';
+      const STORAGE_REPORTS_PREFIX = 'nlag_saved_reports_v2_';
+      const STORAGE_DB_CFG_KEY = 'nlag_live_db_cfg_v1';
+
+      const CFG = {
+        church: 'NLAG: TAMIL SERVICES',
+        defaultService: '5th Service',
+        services: ['1st Service', '2nd Service', '3rd Service', '4th Service', '5th Service', '6th Service', '7th Service'],
+        wings: [
+          { id: 'A1', area: 'Main Hall' }, { id: 'A2', area: 'Main Hall' }, { id: 'B', area: 'Main Hall' },
+          { id: 'C1', area: 'Main Hall' }, { id: 'C2', area: 'Main Hall' },
+          { id: 'D', area: 'Balcony' }, { id: 'E', area: 'Balcony' },
+          { id: 'Leadership', area: 'Leadership' }
+        ],
+        roles: ['Volunteer', 'Wingleader', 'Counter Volunteer', 'leader', 'Admin', 'none'],
+        seedPeople: [
+          { id: 'ldr1', name: 'HARI', phone: '8072102571', wing: 'Leadership', role: 'Service & Offering Leader', active: true },
+          { id: 'ldr2', name: 'PANDIYARASI', phone: '9884774423', wing: 'Leadership', role: 'Welcome Team/Counter Leader', active: true },
+          { id: 'ldr3', name: 'JOHNSON', phone: '9940472788', wing: 'Leadership', role: 'Welcome Team/Counter Leader', active: true },
+          { id: 'mua20mjh3ipq', name: 'CHITRA', phone: '9600571989', wing: 'A1', role: 'Wingleader', active: true },
+          { id: 'mua21jlub5um', name: 'MANJU', phone: '9498445784', wing: 'A2', role: 'Wingleader', active: true },
+          { id: 'mua22frgkb38', name: 'PREM', phone: '8015809146', wing: 'B', role: 'Wingleader', active: true },
+          { id: 'mua23rdu2pdx', name: 'VINOK', phone: '8903489709', wing: 'C1', role: 'Wingleader', active: true },
+          { id: 'mua24jxprifi', name: 'SATHISH', phone: '9941629176', wing: 'C2', role: 'Wingleader', active: true },
+          { id: 'mua25oti53rp', name: 'BASKER', phone: '9952901860', wing: 'D', role: 'Wingleader', active: true },
+          { id: 'mua26n61lnaw', name: 'DAMOTHARAN', phone: '9940554748', wing: 'E', role: 'Wingleader', active: true },
+          { id: 'cv1', name: 'PRAKASH V', phone: '8248496737', wing: 'C2', role: 'Counter Volunteer', active: true },
+          { id: 'mua2a29p6jit', name: 'SELVI', phone: '9043310512', wing: 'A1', role: 'Volunteer', active: true },
+          { id: 'mua2aks8ht8i', name: 'VEDHA', phone: '6380500330', wing: 'A1', role: 'Volunteer', active: true },
+          { id: 'mua2b29vopjj', name: 'SANGEETHA', phone: '7358746895', wing: 'A1', role: 'Volunteer', active: true },
+          { id: 'mua2biu29jkq', name: 'REBECCA', phone: '8015684452', wing: 'A1', role: 'Volunteer', active: true },
+          { id: 'mua2d005681f', name: 'JENNIFER JAMES', phone: '9940118837', wing: 'A2', role: 'Volunteer', active: true },
+          { id: 'mua2di3es1v2', name: 'DIVYA', phone: '8608727467', wing: 'A2', role: 'Volunteer', active: true },
+          { id: 'mua2e1np0b45', name: 'JEEVITHA', phone: '9841063070', wing: 'A2', role: 'Volunteer', active: true },
+          { id: 'mua2ekkbhoa6', name: 'RADHIKA', phone: '7397275155', wing: 'A2', role: 'Volunteer', active: true },
+          { id: 'mua2g0qzvzhq', name: 'BENEDICT', phone: '9962715007', wing: 'B', role: 'Volunteer', active: true },
+          { id: 'mua2glbjbgx3', name: 'RUTHSELVI', phone: '9840257756', wing: 'B', role: 'Volunteer', active: true },
+          { id: 'mua2hcu0lpy1', name: 'JAMUNA', phone: '9884276407', wing: 'B', role: 'Volunteer', active: true },
+          { id: 'mua2inqz95u4', name: 'AMUTHA', phone: '9841063070', wing: 'C1', role: 'Volunteer', active: true },
+          { id: 'mua2j3myxwxa', name: 'MALAR', phone: '9791153974', wing: 'C1', role: 'Volunteer', active: true },
+          { id: 'mua2k6h1k2t3', name: 'POONKODI', phone: '8148321262', wing: 'C1', role: 'Volunteer', active: true },
+          { id: 'mua2lf8gnq8p', name: 'ESTHER S', phone: '9884757807', wing: 'C1', role: 'Volunteer', active: true },
+          { id: 'mua2mym0p6jj', name: 'ELIZEBETH', phone: '9710524566', wing: 'C2', role: 'Volunteer', active: true },
+          { id: 'mua2ob06e3na', name: 'JENNIFER', phone: '8148321262', wing: 'C2', role: 'Volunteer', active: true },
+          { id: 'mua2oze0ybzj', name: 'RAMANIYAM', phone: '9600114633', wing: 'C2', role: 'Volunteer', active: true },
+          { id: 'mua2pp1qtaf3', name: 'JOEL', phone: '9940124782', wing: 'D', role: 'Volunteer', active: true },
+          { id: 'mua2qczwdtpr', name: 'JAMES', phone: '9940118837', wing: 'D', role: 'Volunteer', active: true },
+          { id: 'mua2r0mh7dvv', name: 'SASI LEO', phone: '6380500330', wing: 'E', role: 'Volunteer', active: true },
+          { id: 'mua2snejegf2', name: 'MANOHARAN', phone: '8608452526', wing: 'E', role: 'Volunteer', active: true },
+          { id: 'mua2t8tp4hre', name: 'JEBA KUMAR', phone: '9840180831', wing: 'E', role: 'Volunteer', active: true },
+          { id: 'mua2u066j2sr', name: 'KANNAN', phone: '9840055269', wing: 'E', role: 'Volunteer', active: true }
+        ]
+      };
+
+      const DEFAULT_USERS = [
+        { id: 'u_admin', name: 'Joel Samuel', username: 'admin', email: 'admin@nlag.org', phone: '9999999999', password: 'nlag2026', role: 'Admin', wing: 'All', status: 'approved' }
+      ];
+
+      const VOL_ROLES = ['Volunteer', 'Counter Volunteer'];
+      const LEAD_ROLES = ['Wingleader', 'leader', 'Section Leader', 'Service & Offering Leader', 'Welcome Team/Counter Leader'];
+
+      // Safe storage helpers with in-memory fallback
+      const memStore = {};
+      function storageGet(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw !== null ? JSON.parse(raw) : (key in memStore ? memStore[key] : fallback);
+        } catch (e) {
+          return key in memStore ? memStore[key] : fallback;
+        }
+      }
+      function storageSet(key, val) {
+        memStore[key] = val;
+        try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
+      }
+      function storageRemove(key) {
+        delete memStore[key];
+        try { localStorage.removeItem(key); } catch (e) {}
+      }
+
+      // Cross-tab BroadcastChannel for instant local sync
+      let bc = null;
+      try { bc = new BroadcastChannel('nlag_sync_v2'); } catch (e) {}
+
+      // Utility helpers
+      const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      const opts = (arr, sel) => arr.map((x) => `<option value="${esc(x)}"${x === sel ? ' selected' : ''}>${esc(x)}</option>`).join('');
+      const today = () => new Date().toLocaleDateString('en-CA');
+      const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      const normPhone = (p) => String(p || '').replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
+      const ord = (n) => {
+        const s = ['th', 'st', 'nd', 'rd'];
+        const v = n % 100;
+        return n + (s[(v - 20) % 10] || s[v] || s[0]);
+      };
+      const fmtDate = (d) => {
+        const parts = d.split('-').map(Number);
+        return `${String(parts[2]).padStart(2, '0')}-${String(parts[1]).padStart(2, '0')}`;
+      };
+      const wingIds = (withLeadership = true) => CFG.wings.filter((w) => withLeadership || w.area !== 'Leadership').map((w) => w.id);
+      const areaOf = (id) => (CFG.wings.find((w) => w.id === id) || {}).area;
+      const roleGroup = (role) => VOL_ROLES.includes(role) ? 'vol' : LEAD_ROLES.includes(role) ? 'lead' : null;
+      const allowedWings = () => (state.currentUser && state.currentUser.role === 'Wingleader') ? [state.currentUser.wing] : wingIds();
+
+      // App State
+      const state = {
+        currentUser: null,
+        users: storageGet(STORAGE_USERS_KEY, null),
+        people: storageGet(STORAGE_PEOPLE_KEY, null),
+        attendance: storageGet(STORAGE_ATT_KEY, []),
+        audit: storageGet(STORAGE_AUDIT_KEY, []),
+        marks: {},
+        activeTab: 'att',
+        selectedDate: today(),
+        selectedService: CFG.defaultService
+      };
+
+      function normalizeUsers(list) {
+        let changed = false;
+        const arr = Array.isArray(list) ? list.map((u) => {
+          const copy = { ...u };
+          if (!copy.status) { copy.status = 'approved'; changed = true; }
+          if (copy.id === 'u_admin' || (copy.email && copy.email.toLowerCase() === 'admin@nlag.org')) {
+            if (!copy.username) { copy.username = 'admin'; changed = true; }
+            if (!copy.phone) { copy.phone = '9999999999'; changed = true; }
+            if (!copy.password) { copy.password = 'nlag2026'; changed = true; }
+          }
+          return copy;
+        }) : [];
+        if (!arr.some((u) => u.id === 'u_admin' || (u.username && u.username.toLowerCase() === 'admin'))) {
+          arr.unshift({ ...DEFAULT_USERS[0] });
+          changed = true;
+        }
+        return { arr, changed };
+      }
+
+      {
+        const norm = normalizeUsers(state.users);
+        state.users = norm.arr;
+        if (norm.changed) storageSet(STORAGE_USERS_KEY, state.users);
+      }
+      if (!Array.isArray(state.people)) {
+        state.people = CFG.seedPeople.map((p) => ({ ...p }));
+        storageSet(STORAGE_PEOPLE_KEY, state.people);
+      }
+      if (!Array.isArray(state.attendance)) state.attendance = [];
+      if (!Array.isArray(state.audit)) state.audit = [];
+
+      let dbConfig = storageGet(STORAGE_DB_CFG_KEY, null);
+      let syncTimer = null;
+
+      // Read latest local storage into memory (prevents stale cross-tab overwrites)
+      function refreshFromLocalStorage() {
+        const u = storageGet(STORAGE_USERS_KEY, null);
+        if (Array.isArray(u) && u.length) {
+          const norm = normalizeUsers(u);
+          state.users = norm.arr;
+          if (norm.changed) storageSet(STORAGE_USERS_KEY, state.users);
+        }
+        const p = storageGet(STORAGE_PEOPLE_KEY, null);
+        if (Array.isArray(p)) state.people = p;
+        const a = storageGet(STORAGE_ATT_KEY, null);
+        if (Array.isArray(a)) state.attendance = a;
+        const au = storageGet(STORAGE_AUDIT_KEY, null);
+        if (Array.isArray(au)) state.audit = au;
+      }
+
+      function notifyLocalTabs() {
+        if (bc) {
+          try { bc.postMessage({ type: 'sync', at: Date.now() }); } catch (e) {}
+        }
+      }
+
+      function saveUsersStore() {
+        storageSet(STORAGE_USERS_KEY, state.users);
+        notifyLocalTabs();
+        if (dbConfig && dbConfig.url) pushToLiveDb(true);
+      }
+
+      function savePeopleStore() {
+        storageSet(STORAGE_PEOPLE_KEY, state.people);
+        notifyLocalTabs();
+        if (dbConfig && dbConfig.url) pushToLiveDb(true);
+      }
+
+      function saveAttendanceRecord(rec) {
+        // Read-merge-write from localStorage so another tab's wing save is never overwritten!
+        const latest = storageGet(STORAGE_ATT_KEY, []);
+        const merged = Array.isArray(latest) ? latest.slice() : [];
+        const idx = merged.findIndex((r) => r.key === rec.key);
+        if (idx >= 0) merged[idx] = rec;
+        else merged.push(rec);
+        state.attendance = merged;
+        storageSet(STORAGE_ATT_KEY, state.attendance);
+        notifyLocalTabs();
+        if (dbConfig && dbConfig.url) pushToLiveDb(true);
+      }
+
+      function addAudit(action) {
+        const latest = storageGet(STORAGE_AUDIT_KEY, []);
+        const list = Array.isArray(latest) ? latest.slice() : [];
+        list.push({ at: new Date().toISOString(), by: state.currentUser ? state.currentUser.name : 'System', action });
+        state.audit = list.slice(-200);
+        storageSet(STORAGE_AUDIT_KEY, state.audit);
+        notifyLocalTabs();
+        if (dbConfig && dbConfig.url) pushToLiveDb(true);
+      }
+
+      function renderActiveTab() {
+        if (state.activeTab === 'dash') buildDashboard();
+        if (state.activeTab === 'att') loadMarks();
+        if (state.activeTab === 'ppl') renderPpl();
+        if (state.activeTab === 'rep') buildReports();
+        if (state.activeTab === 'hist') buildHistory();
+        if (state.activeTab === 'data') renderData();
+        if (state.activeTab === 'auth') renderAdminUsers();
+      }
+
+      if (bc) {
+        bc.onmessage = () => {
+          refreshFromLocalStorage();
+          if (state.currentUser) renderActiveTab();
+        };
+      }
+      window.addEventListener('storage', (e) => {
+        if ([STORAGE_ATT_KEY, STORAGE_PEOPLE_KEY, STORAGE_USERS_KEY, STORAGE_AUDIT_KEY].includes(e.key)) {
+          refreshFromLocalStorage();
+          if (state.currentUser) renderActiveTab();
+        }
+      });
+
+      // Keep Date & Service synced across Dashboard, Attendance, Report, and History
+      function syncDateAndService(newDate, newService) {
+        if (newDate) {
+          state.selectedDate = newDate;
+          ['aDate', 'rDate', 'dashDate'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el && el.value !== newDate) el.value = newDate;
+          });
+        }
+        if (newService) {
+          state.selectedService = newService;
+          ['aSvc', 'rSvc', 'dashSvc', 'hSvc'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el && el.value !== newService) el.value = newService;
+          });
+        }
+      }
+
+      // Live DB helpers
+      function setDbStatus(mode, msg) {
+        const dot = document.getElementById('db-status-dot');
+        const txt = document.getElementById('db-status-text');
+        const badge = document.getElementById('db-card-badge');
+        const errBox = document.getElementById('db-error-box');
+        if (!dot || !txt || !badge) return;
+        if (mode === 'connected') {
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+          txt.textContent = 'Live DB';
+          badge.className = 'px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800';
+          badge.textContent = 'Connected';
+          errBox.classList.add('hidden');
+        } else if (mode === 'syncing') {
+          dot.className = 'w-2 h-2 rounded-full bg-blue-400 animate-ping';
+          txt.textContent = 'Syncing...';
+          badge.className = 'px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-800';
+          badge.textContent = 'Syncing...';
+        } else if (mode === 'error') {
+          dot.className = 'w-2 h-2 rounded-full bg-red-500';
+          txt.textContent = 'Sync Error';
+          badge.className = 'px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-800';
+          badge.textContent = 'Error';
+          if (msg) {
+            errBox.textContent = msg;
+            errBox.classList.remove('hidden');
+          }
+        } else {
+          dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+          txt.textContent = 'Local Mode';
+          badge.className = 'px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800';
+          badge.textContent = 'Local Only';
+          errBox.classList.add('hidden');
+        }
+      }
+
+      async function fetchWithTimeout(url, options = {}) {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 8000);
+        try {
+          return await fetch(url, { ...options, signal: ctrl.signal });
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
+      async function pullFromLiveDb(silent = false) {
+        if (!dbConfig || !dbConfig.url) return false;
+        setDbStatus('syncing');
+        try {
+          let payload = null;
+          if (dbConfig.provider === 'firebase') {
+            const base = dbConfig.url.replace(/\/+$/, '');
+            const auth = dbConfig.key ? `?auth=${encodeURIComponent(dbConfig.key)}` : '';
+            const res = await fetchWithTimeout(`${base}/nlag_data.json${auth}`);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            payload = await res.json();
+          } else {
+            const base = dbConfig.url.replace(/\/+$/, '');
+            const res = await fetchWithTimeout(`${base}/rest/v1/nlag_store?id=eq.main&select=data`, {
+              headers: { apikey: dbConfig.key, Authorization: `Bearer ${dbConfig.key}` }
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const rows = await res.json();
+            payload = Array.isArray(rows) && rows.length ? rows[0].data : null;
+          }
+
+          if (payload && typeof payload === 'object') {
+            if (Array.isArray(payload.people)) { state.people = payload.people; storageSet(STORAGE_PEOPLE_KEY, state.people); }
+            if (Array.isArray(payload.attendance)) { state.attendance = payload.attendance; storageSet(STORAGE_ATT_KEY, state.attendance); }
+            if (Array.isArray(payload.audit)) { state.audit = payload.audit; storageSet(STORAGE_AUDIT_KEY, state.audit); }
+            if (Array.isArray(payload.users) && payload.users.length) { state.users = payload.users; storageSet(STORAGE_USERS_KEY, state.users); }
+            renderActiveTab();
+          }
+          setDbStatus('connected');
+          const ts = document.getElementById('db-last-sync');
+          if (ts) ts.textContent = `Last synced: ${new Date().toLocaleTimeString()}`;
+          if (!silent) showToast('Synced from live database', 'success');
+          return true;
+        } catch (err) {
+          setDbStatus('error', `Could not pull from live database: ${err.message || 'Network error'}`);
+          if (!silent) showToast('Live DB pull failed — using local cache', 'error');
+          return false;
+        }
+      }
+
+      async function pushToLiveDb(silent = true) {
+        if (!dbConfig || !dbConfig.url) return false;
+        setDbStatus('syncing');
+        const snapshot = {
+          updatedAt: new Date().toISOString(),
+          people: state.people,
+          attendance: state.attendance,
+          audit: state.audit,
+          users: state.users
+        };
+        try {
+          if (dbConfig.provider === 'firebase') {
+            const base = dbConfig.url.replace(/\/+$/, '');
+            const auth = dbConfig.key ? `?auth=${encodeURIComponent(dbConfig.key)}` : '';
+            const res = await fetchWithTimeout(`${base}/nlag_data.json${auth}`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(snapshot)
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          } else {
+            const base = dbConfig.url.replace(/\/+$/, '');
+            const res = await fetchWithTimeout(`${base}/rest/v1/nlag_store`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                apikey: dbConfig.key,
+                Authorization: `Bearer ${dbConfig.key}`,
+                Prefer: 'resolution=merge-duplicates'
+              },
+              body: JSON.stringify({ id: 'main', data: snapshot, updated_at: new Date().toISOString() })
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          }
+          setDbStatus('connected');
+          const ts = document.getElementById('db-last-sync');
+          if (ts) ts.textContent = `Last synced: ${new Date().toLocaleTimeString()}`;
+          if (!silent) showToast('Pushed local data to live database', 'success');
+          return true;
+        } catch (err) {
+          setDbStatus('error', `Could not push to live database: ${err.message || 'Network error'}`);
+          if (!silent) showToast('Live DB push failed', 'error');
+          return false;
+        }
+      }
+
+      function refreshDbUiState() {
+        const connected = Boolean(dbConfig && dbConfig.url);
+        document.getElementById('db-pull-btn').classList.toggle('hidden', !connected);
+        document.getElementById('db-push-btn').classList.toggle('hidden', !connected);
+        document.getElementById('db-disconnect-btn').classList.toggle('hidden', !connected);
+        if (connected) {
+          document.getElementById('db-provider').value = dbConfig.provider || 'firebase';
+          document.getElementById('db-url').value = dbConfig.url || '';
+          document.getElementById('db-key').value = dbConfig.key || '';
+          document.getElementById('db-autosync').checked = dbConfig.autoSync !== false;
+        }
+        const isSupa = document.getElementById('db-provider').value === 'supabase';
+        document.getElementById('supabase-sql-box').classList.toggle('hidden', !isSupa);
+        document.getElementById('db-key-hint').textContent = isSupa ? '(required: Supabase anon key)' : '(optional for open Firebase rules)';
+        document.getElementById('db-url').placeholder = isSupa ? 'https://xyzcompany.supabase.co' : 'https://your-project-default-rtdb.firebaseio.com';
+      }
+
+      function startAutoSyncTimer() {
+        if (syncTimer) clearInterval(syncTimer);
+        syncTimer = null;
+        if (dbConfig && dbConfig.url && dbConfig.autoSync !== false) {
+          syncTimer = setInterval(() => { pullFromLiveDb(true); }, 15000);
+        }
+      }
+
+      // Toast
+      function showToast(message, type = 'info') {
+        const container = document.getElementById('toast-container');
+        const toast = document.createElement('div');
+        const colors = type === 'error' ? 'bg-red-600 text-white' : type === 'success' ? 'bg-teal-700 text-white' : 'bg-slate-800 text-white';
+        toast.className = `pointer-events-auto px-4 py-2.5 rounded-lg shadow-lg text-xs sm:text-sm font-medium transition-all ${colors}`;
+        toast.textContent = message;
+        container.appendChild(toast);
+        setTimeout(() => {
+          toast.classList.add('opacity-0');
+          setTimeout(() => toast.remove(), 200);
+        }, 2400);
+      }
+
+      // In-page confirmation modal
+      let confirmResolver = null;
+      function askConfirm(title, message) {
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = message;
+        document.getElementById('confirm-modal').classList.remove('hidden');
+        return new Promise((resolve) => { confirmResolver = resolve; });
+      }
+      document.getElementById('confirm-cancel').addEventListener('click', () => {
+        document.getElementById('confirm-modal').classList.add('hidden');
+        if (confirmResolver) confirmResolver(false);
+        confirmResolver = null;
+      });
+      document.getElementById('confirm-ok').addEventListener('click', () => {
+        document.getElementById('confirm-modal').classList.add('hidden');
+        if (confirmResolver) confirmResolver(true);
+        confirmResolver = null;
+      });
+
+      // Auth UI
+      const authView = document.getElementById('auth-view');
+      const appView = document.getElementById('app-view');
+      const tabLogin = document.getElementById('tab-login');
+      const tabSignup = document.getElementById('tab-signup');
+      const loginForm = document.getElementById('login-form');
+      const signupForm = document.getElementById('signup-form');
+      const authAlert = document.getElementById('auth-alert');
+
+      function showAuthAlert(msg, ok = false) {
+        authAlert.className = ok
+          ? 'mx-6 mt-5 p-3 rounded-lg text-xs sm:text-sm bg-green-50 text-green-800 border border-green-200'
+          : 'mx-6 mt-5 p-3 rounded-lg text-xs sm:text-sm bg-red-50 text-red-800 border border-red-200';
+        authAlert.textContent = msg;
+        authAlert.classList.remove('hidden');
+      }
+      function clearAuthAlert() {
+        authAlert.classList.add('hidden');
+        authAlert.textContent = '';
+      }
+
+      function switchAuthTab(mode) {
+        clearAuthAlert();
+        const isLogin = mode === 'login';
+        tabLogin.className = `flex-1 py-3 text-sm font-semibold border-b-2 transition-colors ${isLogin ? 'text-blue-600 border-blue-600 bg-white' : 'text-gray-500 border-transparent hover:text-gray-700'}`;
+        tabSignup.className = `flex-1 py-3 text-sm font-semibold border-b-2 transition-colors ${!isLogin ? 'text-blue-600 border-blue-600 bg-white' : 'text-gray-500 border-transparent hover:text-gray-700'}`;
+        loginForm.classList.toggle('hidden', !isLogin);
+        signupForm.classList.toggle('hidden', isLogin);
+      }
+
+      tabLogin.addEventListener('click', () => switchAuthTab('login'));
+      tabSignup.addEventListener('click', () => switchAuthTab('signup'));
+      document.getElementById('signup-role').addEventListener('change', (e) => {
+        document.getElementById('signup-wing-box').classList.toggle('hidden', e.target.value !== 'Wingleader');
+      });
+      document.getElementById('toggle-login-pw').addEventListener('click', () => {
+        const pw = document.getElementById('login-password');
+        pw.type = pw.type === 'password' ? 'text' : 'password';
+      });
+      document.getElementById('fill-demo-btn').addEventListener('click', () => {
+        document.getElementById('login-identifier').value = 'admin';
+        document.getElementById('login-password').value = 'nlag2026';
+        clearAuthAlert();
+        showToast('Demo Admin credentials filled', 'info');
+      });
+
+      function findUserByIdentifier(identifier, password = null) {
+        refreshFromLocalStorage();
+        const raw = identifier.trim();
+        const lower = raw.toLowerCase();
+        const digits = normPhone(raw);
+        const matches = state.users.filter((u) =>
+          (u.username && u.username.toLowerCase() === lower) ||
+          (digits.length === 10 && normPhone(u.phone) === digits) ||
+          (u.email && u.email.toLowerCase() === lower)
+        );
+        if (password !== null) {
+          const pwMatched = matches.find((u) => u.password === password || u.password === password.trim());
+          if (pwMatched) return pwMatched;
+        }
+        return matches[0];
+      }
+
+      loginForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        clearAuthAlert();
+        const identifier = document.getElementById('login-identifier').value.trim();
+        const password = document.getElementById('login-password').value;
+        const remember = document.getElementById('remember-me').checked;
+        if (!identifier || !password) return showAuthAlert('Enter your username or phone number and password.');
+        const lowerId = identifier.toLowerCase();
+        const digitsId = normPhone(identifier);
+        let user = findUserByIdentifier(identifier, password);
+        if ((!user || (user.password !== password && user.password !== password.trim())) &&
+            (lowerId === 'admin' || digitsId === '9999999999' || lowerId === 'admin@nlag.org') &&
+            password.trim() === 'nlag2026') {
+          user = { ...DEFAULT_USERS[0] };
+          if (!state.users.some((u) => u.id === 'u_admin')) {
+            state.users.unshift(user);
+            storageSet(STORAGE_USERS_KEY, state.users);
+          }
+        }
+        if (!user || (user.password !== password && user.password !== password.trim())) return showAuthAlert('Invalid username/phone number or password.');
+        const status = user.status || 'approved';
+        if (status === 'pending') return showAuthAlert('Your account is awaiting Admin authentication. Please ask an Admin to approve your login.');
+        if (status === 'disabled') return showAuthAlert('Your account has been disabled by an Admin.');
+        enterApp(user, remember);
+        showToast(`Welcome back, ${user.name}!`, 'success');
+      });
+
+      signupForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        clearAuthAlert();
+        refreshFromLocalStorage();
+        const name = document.getElementById('signup-name').value.trim();
+        const username = document.getElementById('signup-username').value.trim().toLowerCase();
+        const phone = normPhone(document.getElementById('signup-phone').value);
+        const role = document.getElementById('signup-role').value;
+        const wing = role === 'Wingleader' ? document.getElementById('signup-wing').value : 'All';
+        const password = document.getElementById('signup-password').value;
+        const confirm = document.getElementById('signup-confirm').value;
+
+        if (!name || !password) return showAuthAlert('Name and password are required.');
+        if (!username && !phone) return showAuthAlert('Provide a Username or a 10-digit Phone Number.');
+        if (phone && phone.length !== 10) return showAuthAlert('Phone number must be 10 digits.');
+        if (password.length < 6) return showAuthAlert('Password must be at least 6 characters.');
+        if (password !== confirm) return showAuthAlert('Passwords do not match.');
+
+        if (phone && state.users.some((u) => normPhone(u.phone) === phone)) {
+          return showAuthAlert('An account with this phone number already exists.');
+        }
+        if (username && state.users.some((u) => u.username && u.username.toLowerCase() === username)) {
+          return showAuthAlert('This username is already taken.');
+        }
+
+        const newUser = { id: uid(), name, username, email: '', phone, password, role, wing, status: 'pending', createdAt: new Date().toISOString() };
+        state.users.push(newUser);
+        saveUsersStore();
+        signupForm.reset();
+        document.getElementById('signup-wing-box').classList.remove('hidden');
+        switchAuthTab('login');
+        showAuthAlert(`Registration submitted for ${name}! An Admin must authenticate your account before you can sign in.`, true);
+      });
+
+      document.getElementById('logout-btn').addEventListener('click', () => {
+        state.currentUser = null;
+        storageRemove(STORAGE_SESSION_KEY);
+        appView.classList.add('hidden');
+        authView.classList.remove('hidden');
+        document.getElementById('login-password').value = '';
+        switchAuthTab('login');
+        showToast('Signed out', 'info');
+      });
+
+      function enterApp(user, persistSession) {
+        refreshFromLocalStorage();
+        state.currentUser = user;
+        if (persistSession) storageSet(STORAGE_SESSION_KEY, { id: user.id, email: user.email, phone: user.phone, username: user.username });
+        else storageRemove(STORAGE_SESSION_KEY);
+
+        const initials = user.name.split(' ').filter(Boolean).slice(0, 2).map((n) => n[0].toUpperCase()).join('') || 'NL';
+        document.getElementById('user-avatar').textContent = initials;
+        document.getElementById('user-display-name').textContent = user.name;
+        document.getElementById('user-display-role').textContent = user.role === 'Wingleader' ? `${user.role} (${user.wing})` : user.role;
+
+        const now = new Date();
+        document.getElementById('header-date-badge').textContent = `${ord(now.getDate())} ${now.toLocaleString('en-US', { month: 'long' })}`;
+
+        ['aSvc', 'rSvc', 'hSvc', 'dashSvc', 'pService'].forEach((id) => {
+          document.getElementById(id).innerHTML = opts(CFG.services, state.selectedService);
+        });
+        document.getElementById('aWing').innerHTML = opts(allowedWings(), allowedWings()[0]);
+        document.getElementById('pWing').innerHTML = opts([...wingIds(), 'none'], wingIds()[0]);
+        document.getElementById('pRole').innerHTML = opts(CFG.roles, CFG.roles[0]);
+
+        syncDateAndService(state.selectedDate, state.selectedService);
+
+        const isAdmin = user.role === 'Admin';
+        document.getElementById('dAdmin').classList.toggle('hidden', !isAdmin);
+        document.getElementById('tab-btn-auth').classList.toggle('hidden', !isAdmin);
+        updatePendingAuthBadge();
+
+        authView.classList.add('hidden');
+        appView.classList.remove('hidden');
+        updateSavedCount();
+        refreshDbUiState();
+        if (dbConfig && dbConfig.url) {
+          pullFromLiveDb(true);
+          startAutoSyncTimer();
+        } else {
+          setDbStatus('local');
+        }
+        showTab('att');
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      function updatePendingAuthBadge() {
+        const badge = document.getElementById('pending-auth-badge');
+        if (!badge) return;
+        const count = state.users.filter((u) => u.status === 'pending').length;
+        badge.textContent = count;
+        badge.classList.toggle('hidden', count === 0);
+      }
+
+      // Tabs
+      function showTab(tab) {
+        if (!dbConfig || !dbConfig.url) refreshFromLocalStorage();
+        if (tab === 'auth' && (!state.currentUser || state.currentUser.role !== 'Admin')) tab = 'att';
+        state.activeTab = tab;
+        ['dash', 'att', 'ppl', 'rep', 'hist', 'data', 'auth'].forEach((t) => {
+          const el = document.getElementById('v-' + t);
+          if (el) el.classList.toggle('hidden', t !== tab);
+        });
+        document.querySelectorAll('#main-tabs .tab-btn').forEach((btn) => {
+          const on = btn.dataset.tab === tab;
+          btn.className = `tab-btn px-3 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold border-b-2 whitespace-nowrap transition-colors ${on ? 'border-blue-700 text-blue-700' : 'border-transparent text-gray-500 hover:text-gray-800'}`;
+        });
+        renderActiveTab();
+      }
+
+      document.getElementById('main-tabs').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-tab]');
+        if (btn) showTab(btn.dataset.tab);
+      });
+
+      // ---------- EXACT CALCULATION ENGINE ----------
+      function calculatedReport(by) {
+        const hallWings = wingIds(false);
+        const wingCounts = Object.fromEntries(hallWings.map((w) => [w, Number((by[w] || {}).headcount) || 0]));
+        const mainHall = hallWings.filter((w) => areaOf(w) === 'Main Hall').reduce((n, w) => n + wingCounts[w], 0);
+        const balcony = hallWings.filter((w) => areaOf(w) === 'Balcony').reduce((n, w) => n + wingCounts[w], 0);
+        const believers = mainHall + balcony;
+
+        const peopleById = Object.fromEntries(state.people.map((p) => [p.id, p]));
+        let vp = 0, va = 0, lp = 0, la = 0;
+        Object.values(by).filter(Boolean).forEach((r) => {
+          Object.entries(r.marks || {}).forEach(([pid, mark]) => {
+            const group = roleGroup((peopleById[pid] || {}).role);
+            if (group === 'vol') {
+              if (mark === 'P') vp++;
+              else if (mark === 'A') va++;
+            }
+            if (group === 'lead') {
+              if (mark === 'P') lp++;
+              else if (mark === 'A') la++;
+            }
+          });
+        });
+
+        const volTotal = vp + va;
+        const leadTotal = lp + la;
+        const combinedPresent = vp + lp;
+        const combinedAbsent = va + la;
+        const combinedTotal = volTotal + leadTotal;
+
+        return {
+          wingCounts,
+          mainHall,
+          balcony,
+          believers,
+          vp,
+          va,
+          volTotal,
+          lp,
+          la,
+          leadTotal,
+          volAndLeadersPresent: combinedPresent,
+          overall: believers + combinedPresent,
+          balconyWithStaff: balcony + combinedPresent,
+          combinedPresent,
+          combinedAbsent,
+          combinedTotal
+        };
+      }
+
+      const calculationRows = () => [
+        ['Main Hall A1', (c) => c.wingCounts.A1],
+        ['Main Hall A2', (c) => c.wingCounts.A2],
+        ['Main Hall B', (c) => c.wingCounts.B],
+        ['Main Hall C1', (c) => c.wingCounts.C1],
+        ['Main Hall C2', (c) => c.wingCounts.C2],
+        ['Balcony D', (c) => c.wingCounts.D],
+        ['Balcony E', (c) => c.wingCounts.E],
+        ['Total Nos of Believers', (c) => c.believers],
+        ['Total No.of Vol & Lde present', (c) => c.volAndLeadersPresent],
+        ['Overall Total', (c) => c.overall],
+        ['Total Nos of Believers in Main Hall', (c) => c.mainHall],
+        ['Total Nos of Believers in Balcony', (c) => c.balconyWithStaff],
+        ['Total No.of Volunteers/Pre/Abs', (c) => `${c.volTotal}/${c.vp}/${c.va}`],
+        ['Total No.of WL & SL /Pre/Abs', (c) => `${c.leadTotal}/${c.lp}/${c.la}`],
+        ['Total No.of LDE & VOL /Pre/Abs', (c) => `${c.combinedTotal}/${c.combinedPresent}/${c.combinedAbsent}`]
+      ];
+
+      // ---------- DASHBOARD ----------
+      function dashboardStats(recs) {
+        const peopleById = Object.fromEntries(state.people.map((p) => [p.id, p]));
+        let volunteers = 0, leaders = 0, wingleaders = 0, counterVolunteers = 0;
+        recs.forEach((r) => {
+          Object.entries(r.marks || {}).forEach(([pid, mark]) => {
+            if (mark !== 'P') return;
+            const role = (peopleById[pid] || {}).role;
+            if (role === 'Volunteer') volunteers++;
+            else if (role === 'Counter Volunteer') counterVolunteers++;
+            else if (role === 'Wingleader') wingleaders++;
+            else if (roleGroup(role) === 'lead') leaders++;
+          });
+        });
+        const headcountRecords = recs.filter((r) => areaOf(r.wing) !== 'Leadership' && r.headcount != null);
+        return {
+          hasAttendance: recs.length > 0,
+          volunteers,
+          leaders,
+          wingleaders,
+          counterVolunteers,
+          hasHeadcount: headcountRecords.length > 0,
+          headcount: headcountRecords.reduce((n, r) => n + Number(r.headcount), 0)
+        };
+      }
+
+      function buildDashboard() {
+        refreshFromLocalStorage();
+        const date = document.getElementById('dashDate').value;
+        const selectedService = document.getElementById('dashSvc').value;
+        const all = state.attendance.filter((r) => r.date === date);
+        const registered = state.people.filter((p) => p.active !== false && (p.service || CFG.defaultService) === selectedService);
+
+        const registeredCounts = {
+          volunteers: registered.filter((p) => p.role === 'Volunteer').length,
+          counterVolunteers: registered.filter((p) => p.role === 'Counter Volunteer').length,
+          leaders: registered.filter((p) => p.role !== 'Wingleader' && roleGroup(p.role) === 'lead').length,
+          wingleaders: registered.filter((p) => p.role === 'Wingleader').length
+        };
+
+        const card = (label, value, accent) => `
+          <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-4 text-center">
+            <div class="text-xs font-medium text-gray-500">${label}</div>
+            <div class="text-2xl font-bold mt-1 ${accent}">${value}</div>
+          </div>
+        `;
+        document.getElementById('dashCards').innerHTML =
+          card('Volunteers', registeredCounts.volunteers, 'text-slate-900') +
+          card('Counter volunteers', registeredCounts.counterVolunteers, 'text-blue-700') +
+          card('Leaders', registeredCounts.leaders, 'text-teal-700') +
+          card('Wingleaders', registeredCounts.wingleaders, 'text-amber-700');
+
+        let grid = '<table class="hgrid"><thead><tr><th class="lbl">Service</th><th>Volunteers</th><th>Leaders</th><th>Wingleaders</th><th>Counter volunteers</th><th>Headcount</th></tr></thead><tbody>';
+        CFG.services.forEach((service) => {
+          const stats = dashboardStats(all.filter((r) => r.service === service));
+          const val = (n) => stats.hasAttendance ? n : '—';
+          grid += `<tr><td class="lbl">${esc(service)}</td><td>${val(stats.volunteers)}</td><td>${val(stats.leaders)}</td><td>${val(stats.wingleaders)}</td><td>${val(stats.counterVolunteers)}</td><td>${stats.hasHeadcount ? stats.headcount : '—'}</td></tr>`;
+        });
+        document.getElementById('dashGrid').innerHTML = grid + '</tbody></table>';
+      }
+
+      document.getElementById('dashDate').addEventListener('change', (e) => {
+        syncDateAndService(e.target.value, null);
+        buildDashboard();
+      });
+      document.getElementById('dashSvc').addEventListener('change', (e) => {
+        syncDateAndService(null, e.target.value);
+        buildDashboard();
+      });
+
+      // ---------- ATTENDANCE ----------
+      const attKey = () => `${document.getElementById('aDate').value}|${document.getElementById('aSvc').value}|${document.getElementById('aWing').value}`;
+      const membersOf = (w) => state.people.filter((p) => p.active !== false && p.wing === w).sort((a, b) => a.name.localeCompare(b.name));
+
+      function loadMarks() {
+        refreshFromLocalStorage();
+        const rec = state.attendance.find((r) => r.key === attKey());
+        state.marks = rec ? { ...rec.marks } : {};
+        document.getElementById('aHc').value = rec && rec.headcount != null ? rec.headcount : '';
+        document.getElementById('aHcBox').classList.toggle('hidden', areaOf(document.getElementById('aWing').value) === 'Leadership');
+        renderAtt();
+        renderAttendanceCalculation();
+      }
+
+      function renderAtt() {
+        const w = document.getElementById('aWing').value;
+        const m = membersOf(w);
+        const listEl = document.getElementById('aList');
+        if (!m.length) {
+          listEl.innerHTML = '<p class="text-sm text-gray-500 bg-white p-6 rounded-xl border border-gray-200 text-center">No one assigned to this wing yet. Add them under <strong>People</strong>.</p>';
+        } else {
+          listEl.innerHTML = m.map((p) => {
+            const mk = state.marks[p.id];
+            return `
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-white border border-gray-200 rounded-xl px-4 py-3 shadow-sm">
+                <div>
+                  <div class="font-semibold text-sm text-gray-900">${esc(p.name)}</div>
+                  <div class="text-xs text-gray-500">${esc(p.role)} • ${esc(p.phone)}</div>
+                </div>
+                <div class="grid grid-cols-2 sm:inline-flex w-full sm:w-auto rounded-lg overflow-hidden border border-gray-300" data-id="${esc(p.id)}">
+                  <button type="button" data-v="P" class="px-4 py-2.5 sm:py-1.5 text-xs font-semibold transition-colors ${mk === 'P' ? 'bg-teal-700 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'}">Present</button>
+                  <button type="button" data-v="A" class="px-4 py-2.5 sm:py-1.5 text-xs font-semibold border-l border-gray-300 transition-colors ${mk === 'A' ? 'bg-red-700 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'}">Absent</button>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+        const P = m.filter((p) => state.marks[p.id] === 'P').length;
+        const A = m.filter((p) => state.marks[p.id] === 'A').length;
+        document.getElementById('aCount').textContent = `${P} present, ${A} absent, ${m.length - P - A} unmarked`;
+      }
+
+      function renderAttendanceCalculation() {
+        const date = document.getElementById('aDate').value;
+        const service = document.getElementById('aSvc').value;
+        const wing = document.getElementById('aWing').value;
+        const recs = state.attendance.filter((r) => r.date === date && r.service === service);
+        const by = Object.fromEntries(recs.map((r) => [r.wing, r]));
+        const hcInput = document.getElementById('aHc').value;
+        const headcount = areaOf(wing) === 'Leadership' || hcInput === '' ? null : Number(hcInput);
+        by[wing] = { ...(by[wing] || {}), date, service, wing, headcount, marks: { ...state.marks } };
+
+        const calc = calculatedReport(by);
+        const rows = calculationRows();
+        let table = '<table class="hgrid"><thead><tr><th class="lbl">Calculation</th><th>Current total</th></tr></thead><tbody>';
+        rows.forEach(([label, value]) => {
+          table += `<tr><td class="lbl">${label}</td><td>${value(calc)}</td></tr>`;
+        });
+        table += '</tbody></table>';
+        const missing = wingIds(false).filter((w) => !by[w] || by[w].headcount == null);
+        document.getElementById('aCalc').innerHTML = table + (missing.length ? `<p class="text-xs text-gray-500 mt-2">Headcount still needed: ${esc(missing.join(', '))}</p>` : '');
+      }
+
+      document.getElementById('aDate').addEventListener('change', (e) => {
+        syncDateAndService(e.target.value, null);
+        loadMarks();
+      });
+      document.getElementById('aSvc').addEventListener('change', (e) => {
+        syncDateAndService(null, e.target.value);
+        loadMarks();
+      });
+      document.getElementById('aWing').addEventListener('change', loadMarks);
+      document.getElementById('aHc').addEventListener('input', renderAttendanceCalculation);
+
+      document.getElementById('aList').addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-v]');
+        if (!b) return;
+        state.marks[b.parentElement.dataset.id] = b.dataset.v;
+        renderAtt();
+        renderAttendanceCalculation();
+      });
+
+      document.getElementById('aAll').addEventListener('click', () => {
+        membersOf(document.getElementById('aWing').value).forEach((p) => { state.marks[p.id] = 'P'; });
+        renderAtt();
+        renderAttendanceCalculation();
+      });
+
+      document.getElementById('aSave').addEventListener('click', () => {
+        const w = document.getElementById('aWing').value;
+        const m = membersOf(w);
+        if (!m.length) return showToast('No members in this wing', 'error');
+        const unmarked = m.filter((p) => !state.marks[p.id]).length;
+        if (unmarked) return showToast(`${unmarked} still unmarked. Mark everyone first.`, 'error');
+        const needHc = areaOf(w) !== 'Leadership';
+        const hcRaw = document.getElementById('aHc').value;
+        if (needHc && hcRaw === '') return showToast('Enter the headcount for this wing.', 'error');
+
+        const rec = {
+          key: attKey(),
+          date: document.getElementById('aDate').value,
+          service: document.getElementById('aSvc').value,
+          wing: w,
+          headcount: needHc ? Number(hcRaw) : null,
+          marks: { ...state.marks },
+          total: m.length,
+          present: m.filter((p) => state.marks[p.id] === 'P').length,
+          absent: m.filter((p) => state.marks[p.id] === 'A').map((p) => ({ n: p.name, p: p.phone })),
+          by: state.currentUser.name,
+          at: new Date().toISOString()
+        };
+
+        saveAttendanceRecord(rec);
+        addAudit(`Saved ${rec.wing}, ${rec.service}, ${rec.date}${needHc ? `, headcount ${rec.headcount}` : ''}`);
+        renderAttendanceCalculation();
+        showToast('Attendance saved', 'success');
+      });
+
+      // ---------- PEOPLE ----------
+      function clearPForm() {
+        document.getElementById('pForm').reset();
+        document.getElementById('pId').value = '';
+        document.getElementById('pService').value = CFG.defaultService;
+      }
+      document.getElementById('pCancel').addEventListener('click', clearPForm);
+      document.getElementById('pQ').addEventListener('input', renderPpl);
+
+      document.getElementById('pForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        refreshFromLocalStorage();
+        const name = document.getElementById('pName').value.trim();
+        const ph = normPhone(document.getElementById('pPhone').value);
+        if (!name) return showToast('Enter a name.', 'error');
+        if (ph.length !== 10) return showToast('Phone must be 10 digits.', 'error');
+        const editing = document.getElementById('pId').value;
+        const person = {
+          id: editing || uid(),
+          name,
+          phone: ph,
+          service: document.getElementById('pService').value,
+          wing: document.getElementById('pWing').value,
+          role: document.getElementById('pRole').value,
+          active: true
+        };
+        if (editing) {
+          const idx = state.people.findIndex((p) => p.id === editing);
+          if (idx >= 0) state.people[idx] = person;
+        } else {
+          state.people.push(person);
+        }
+        savePeopleStore();
+        addAudit((editing ? 'Edited ' : 'Added ') + name);
+        clearPForm();
+        renderPpl();
+        showToast('Person saved', 'success');
+      });
+
+      function renderPpl() {
+        refreshFromLocalStorage();
+        const q = document.getElementById('pQ').value.toLowerCase();
+        const ws = [...allowedWings(), 'none'];
+        const list = state.people
+          .filter((p) => ws.includes(p.wing) && (p.name + p.phone).toLowerCase().includes(q))
+          .sort((a, b) => a.wing.localeCompare(b.wing) || a.name.localeCompare(b.name));
+
+        document.getElementById('pTotalCount').textContent = `${list.length} people`;
+        const isAdmin = state.currentUser && state.currentUser.role === 'Admin';
+        document.getElementById('pList').innerHTML = list.length
+          ? `<table class="w-full text-sm text-left border-collapse">
+              <thead>
+                <tr class="border-b border-gray-200 text-xs uppercase text-gray-500 bg-gray-50">
+                  <th class="py-2 px-3">Name</th>
+                  <th class="py-2 px-3">Phone</th>
+                  <th class="py-2 px-3">Service</th>
+                  <th class="py-2 px-3">Wing</th>
+                  <th class="py-2 px-3">Role</th>
+                  <th class="py-2 px-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gray-100">
+                ${list.map((p) => `
+                  <tr class="hover:bg-gray-50">
+                    <td class="py-2 px-3 font-medium text-gray-900">${esc(p.name)}</td>
+                    <td class="py-2 px-3 text-gray-600">${esc(p.phone)}</td>
+                    <td class="py-2 px-3 text-gray-600">${esc(p.service || CFG.defaultService)}</td>
+                    <td class="py-2 px-3"><span class="px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700">${esc(p.wing)}</span></td>
+                    <td class="py-2 px-3">${p.role === 'Counter Volunteer' ? '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-cyan-100 text-cyan-800">Counter Volunteer</span>' : `<span class="text-gray-600">${esc(p.role)}</span>`}</td>
+                    <td class="py-2 px-3 text-right whitespace-nowrap">
+                      <button type="button" data-e="${esc(p.id)}" class="text-blue-600 hover:text-blue-800 text-xs font-semibold mr-2">Edit</button>
+                      ${isAdmin ? `<button type="button" data-d="${esc(p.id)}" class="text-red-600 hover:text-red-800 text-xs font-semibold">Remove</button>` : ''}
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>`
+          : '<p class="text-sm text-gray-500 py-4 text-center">No people found.</p>';
+      }
+
+      document.getElementById('pList').addEventListener('click', async (e) => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        if (b.dataset.e) {
+          const p = state.people.find((x) => x.id === b.dataset.e);
+          if (!p) return;
+          document.getElementById('pId').value = p.id;
+          document.getElementById('pName').value = p.name;
+          document.getElementById('pPhone').value = p.phone;
+          document.getElementById('pService').value = p.service || CFG.defaultService;
+          document.getElementById('pWing').value = p.wing;
+          document.getElementById('pRole').value = CFG.roles.includes(p.role) ? p.role : 'leader';
+          document.getElementById('pName').focus();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        if (b.dataset.d) {
+          const p = state.people.find((x) => x.id === b.dataset.d);
+          if (!p) return;
+          const ok = await askConfirm('Remove person', `Remove ${p.name}? Past attendance reports keep their name.`);
+          if (!ok) return;
+          state.people = state.people.filter((x) => x.id !== p.id);
+          savePeopleStore();
+          addAudit('Removed ' + p.name);
+          renderPpl();
+          showToast('Person removed', 'info');
+        }
+      });
+
+      // ---------- REPORTS ----------
+      function buildReports() {
+        refreshFromLocalStorage();
+        const d = document.getElementById('rDate').value;
+        const s = document.getElementById('rSvc').value;
+        const ph = document.getElementById('rPhone').checked;
+        const time = document.getElementById('rTime').value.trim();
+        const recs = state.attendance.filter((r) => r.date === d && r.service === s);
+        const by = Object.fromEntries(recs.map((r) => [r.wing, r]));
+        const hallWings = wingIds(false);
+
+        const [y, m, dd] = d.split('-').map(Number);
+        const mon = new Date(y, m - 1, dd).toLocaleString('en-GB', { month: 'long' });
+        const reportDate = `${ord(dd)} - ${mon}`;
+
+        const absentFor = (w) => (by[w] && by[w].absent) || [];
+        const totalAbsent = hallWings.reduce((n, w) => n + absentFor(w).length, 0);
+        let abs = `*${s.toLowerCase()}*\n*Absentees - ${reportDate} - ${totalAbsent}*\n\n`;
+        hallWings.forEach((w, i) => {
+          const names = absentFor(w);
+          abs += `${w} wing\n\n${names.length ? names.map((x) => `- ${x.n}${ph ? ' - ' + x.p : ''}`).join('\n') : '- Nil'}`;
+          if (i < hallWings.length - 1) abs += '\n\n';
+        });
+        document.getElementById('rAbsText').value = `${abs}\n\n*Total absentees - ${totalAbsent}*`;
+
+        const done = hallWings.filter((w) => by[w] && by[w].headcount != null);
+        const miss = hallWings.filter((w) => !by[w] || by[w].headcount == null);
+        if (!done.length) {
+          document.getElementById('rHeadText').value = 'No headcount saved for this date and service yet.';
+          return;
+        }
+
+        const calc = calculatedReport(by);
+        const names = { '1st': 'FIRST', '2nd': 'SECOND', '3rd': 'THIRD', '4th': 'FOURTH', '5th': 'FIFTH', '6th': 'SIXTH', '7th': 'SEVENTH' };
+        const serviceHeading = s.replace(/^(1st|2nd|3rd|4th|5th|6th|7th)/i, (x) => names[x.toLowerCase()]).toUpperCase();
+
+        let head = `*${CFG.church} ${reportDate}${time ? ' - ' + time : ''}*\n*${serviceHeading}: HEAD COUNT*\n""""""""""""""""""""""""""""""""""\n`;
+        head += `*MAIN HALL* - ${calc.mainHall}\n*Balcony*      - ${calc.balcony}\n--------------------\n\`\`\`\n    *TOTAL*  - ${calc.believers}\n\`\`\``;
+        head += '\n\n*CALCULATED REPORT*\n';
+        head += `Main Hall A1 - ${calc.wingCounts.A1 || 0}\nMain Hall A2 - ${calc.wingCounts.A2 || 0}\nMain Hall B - ${calc.wingCounts.B || 0}\nMain Hall C1 - ${calc.wingCounts.C1 || 0}\nMain Hall C2 - ${calc.wingCounts.C2 || 0}\nBalcony D - ${calc.wingCounts.D || 0}\nBalcony E - ${calc.wingCounts.E || 0}\n`;
+        head += `Total Nos of Believers - ${calc.believers}\nTotal No.of Vol & Lde present - ${calc.volAndLeadersPresent}\nOverall Total - ${calc.overall}\nTotal Nos of Believers in Main Hall - ${calc.mainHall}\nTotal Nos of Believers in Balcony - ${calc.balconyWithStaff}\n`;
+        head += `Total No.of Volunteers/Pre/Abs - ${calc.volTotal}/${calc.vp}/${calc.va}\nTotal No.of WL & SL /Pre/Abs - ${calc.leadTotal}/${calc.lp}/${calc.la}\nTotal No.of LDE & VOL /Pre/Abs - ${calc.combinedTotal}/${calc.combinedPresent}/${calc.combinedAbsent}`;
+        if (miss.length) head += `\n\n_Headcount not yet submitted: ${miss.join(', ')}_`;
+        document.getElementById('rHeadText').value = head;
+      }
+
+      document.getElementById('rDate').addEventListener('change', (e) => {
+        syncDateAndService(e.target.value, null);
+        buildReports();
+      });
+      document.getElementById('rSvc').addEventListener('change', (e) => {
+        syncDateAndService(null, e.target.value);
+        buildReports();
+      });
+      document.getElementById('rPhone').addEventListener('change', buildReports);
+      document.getElementById('rTime').addEventListener('input', buildReports);
+
+      function copyArea(id) {
+        const el = document.getElementById(id);
+        const text = el.value;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(
+            () => showToast('Copied', 'success'),
+            () => { el.select(); document.execCommand('copy'); showToast('Copied', 'success'); }
+          );
+        } else {
+          el.select();
+          document.execCommand('copy');
+          showToast('Copied', 'success');
+        }
+      }
+      document.getElementById('rAbsCopy').addEventListener('click', () => copyArea('rAbsText'));
+      document.getElementById('rHeadCopy').addEventListener('click', () => copyArea('rHeadText'));
+      document.getElementById('rAbsWa').addEventListener('click', () => window.open('https://wa.me/?text=' + encodeURIComponent(document.getElementById('rAbsText').value), '_blank'));
+      document.getElementById('rHeadWa').addEventListener('click', () => window.open('https://wa.me/?text=' + encodeURIComponent(document.getElementById('rHeadText').value), '_blank'));
+
+      // ---------- SAVED REPORTS PER USER ----------
+      const getUserReportsKey = () => state.currentUser ? STORAGE_REPORTS_PREFIX + (state.currentUser.email || state.currentUser.phone || state.currentUser.username || state.currentUser.name).toLowerCase() : null;
+      const getSavedReports = () => { const k = getUserReportsKey(); return k ? storageGet(k, []) : []; };
+      const updateSavedCount = () => { document.getElementById('saved-count').textContent = getSavedReports().length; };
+
+      document.getElementById('save-report-btn').addEventListener('click', () => {
+        const k = getUserReportsKey();
+        if (!k) return;
+        const reports = getSavedReports();
+        reports.unshift({
+          id: Date.now().toString(),
+          savedAt: new Date().toLocaleString(),
+          dateLabel: document.getElementById('rDate').value,
+          service: document.getElementById('rSvc').value,
+          rAbsText: document.getElementById('rAbsText').value,
+          rHeadText: document.getElementById('rHeadText').value
+        });
+        storageSet(k, reports.slice(0, 25));
+        updateSavedCount();
+        showToast('Report saved to your account', 'success');
+      });
+
+      function renderHistoryModal() {
+        const list = document.getElementById('history-list');
+        const reports = getSavedReports();
+        document.getElementById('history-subtitle').textContent = state.currentUser ? `Signed in as ${state.currentUser.name}` : '';
+        if (!reports.length) {
+          list.innerHTML = '<div class="text-center py-8 text-sm text-gray-500">No saved reports yet. Go to <strong>Report</strong> and click <strong>Save to Account</strong>.</div>';
+          return;
+        }
+        list.innerHTML = '';
+        reports.forEach((rep) => {
+          const card = document.createElement('div');
+          card.className = 'p-3.5 rounded-xl border border-gray-200 bg-gray-50 flex flex-wrap items-center justify-between gap-3';
+          card.innerHTML = `<div><div class="text-sm font-semibold text-gray-900">${esc(rep.dateLabel)} — ${esc(rep.service)}</div><div class="text-xs text-gray-500 mt-0.5">Saved ${esc(rep.savedAt)}</div></div>`;
+          const actions = document.createElement('div');
+          actions.className = 'flex items-center gap-2';
+
+          const loadBtn = document.createElement('button');
+          loadBtn.type = 'button';
+          loadBtn.className = 'px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg';
+          loadBtn.textContent = 'Load';
+          loadBtn.addEventListener('click', () => {
+            showTab('rep');
+            document.getElementById('rAbsText').value = rep.rAbsText || '';
+            document.getElementById('rHeadText').value = rep.rHeadText || '';
+            document.getElementById('history-modal').classList.add('hidden');
+            showToast('Loaded saved report', 'success');
+          });
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'px-2.5 py-1.5 bg-white hover:bg-red-50 text-red-600 text-xs font-semibold border border-red-200 rounded-lg';
+          delBtn.textContent = 'Delete';
+          delBtn.addEventListener('click', () => {
+            storageSet(getUserReportsKey(), getSavedReports().filter((r) => r.id !== rep.id));
+            updateSavedCount();
+            renderHistoryModal();
+          });
+
+          actions.appendChild(loadBtn);
+          actions.appendChild(delBtn);
+          card.appendChild(actions);
+          list.appendChild(card);
+        });
+      }
+
+      document.getElementById('history-toggle-btn').addEventListener('click', () => {
+        renderHistoryModal();
+        document.getElementById('history-modal').classList.remove('hidden');
+      });
+      document.getElementById('close-history-btn').addEventListener('click', () => document.getElementById('history-modal').classList.add('hidden'));
+      document.getElementById('history-modal').addEventListener('click', (e) => {
+        if (e.target === document.getElementById('history-modal')) document.getElementById('history-modal').classList.add('hidden');
+      });
+
+      // ---------- HISTORY GRIDS ----------
+      document.getElementById('hSvc').addEventListener('change', (e) => {
+        syncDateAndService(null, e.target.value);
+        buildHistory();
+      });
+      document.getElementById('hCount').addEventListener('change', buildHistory);
+
+      function buildHistory() {
+        refreshFromLocalStorage();
+        const svc = document.getElementById('hSvc').value;
+        const n = Number(document.getElementById('hCount').value);
+        const all = state.attendance.filter((r) => r.service === svc);
+        const dates = [...new Set(all.map((r) => r.date))].sort().slice(-n);
+        const by = (w, d) => all.find((r) => r.wing === w && r.date === d);
+
+        if (!dates.length) {
+          document.getElementById('hGrid').innerHTML = '<p class="text-sm text-gray-500 py-3">No saved attendance for this service yet.</p>';
+          document.getElementById('hCalc').innerHTML = '<p class="text-sm text-gray-500 py-3">No saved attendance for this service yet.</p>';
+          document.getElementById('hLeaders').innerHTML = '<p class="text-sm text-gray-500 py-3">No saved attendance for this service yet.</p>';
+          return;
+        }
+
+        const hallW = wingIds(false);
+        let hc = `<table class="hgrid"><thead><tr><th class="lbl">Wing</th>${dates.map((d) => `<th>${fmtDate(d)}</th>`).join('')}</tr></thead><tbody>`;
+        let lastArea = '';
+        hallW.forEach((w) => {
+          const a = areaOf(w);
+          if (a !== lastArea) {
+            hc += `<tr class="areahdr"><td colspan="${dates.length + 1}">${esc(a)}</td></tr>`;
+            lastArea = a;
+          }
+          hc += `<tr><td class="lbl">${esc(w)}</td>${dates.map((d) => {
+            const r = by(w, d);
+            return `<td>${r && r.headcount != null ? r.headcount : '—'}</td>`;
+          }).join('')}</tr>`;
+        });
+        const tot = (area) => dates.map((d) => hallW.filter((w) => areaOf(w) === area).reduce((s, w) => {
+          const r = by(w, d);
+          return s + (r && r.headcount != null ? r.headcount : 0);
+        }, 0));
+        const mh = tot('Main Hall'), bc = tot('Balcony');
+        hc += `<tr class="tot"><td class="lbl">Main Hall total</td>${mh.map((v) => `<td>${v}</td>`).join('')}</tr>`;
+        hc += `<tr class="tot"><td class="lbl">Balcony total</td>${bc.map((v) => `<td>${v}</td>`).join('')}</tr>`;
+        hc += `<tr class="tot"><td class="lbl">Overall total</td>${dates.map((d, i) => `<td>${mh[i] + bc[i]}</td>`).join('')}</tr></tbody></table>`;
+        document.getElementById('hGrid').innerHTML = hc;
+
+        const calculatedByDate = Object.fromEntries(dates.map((d) => [d, calculatedReport(Object.fromEntries(wingIds().map((w) => [w, by(w, d)])))]));
+        const calculatedRows = calculationRows();
+        let ct = `<table class="hgrid"><thead><tr><th class="lbl">Calculation</th>${dates.map((d) => `<th>${fmtDate(d)}</th>`).join('')}</tr></thead><tbody>`;
+        calculatedRows.forEach(([label, value]) => {
+          ct += `<tr><td class="lbl">${label}</td>${dates.map((d) => `<td>${value(calculatedByDate[d])}</td>`).join('')}</tr>`;
+        });
+        document.getElementById('hCalc').innerHTML = ct + '</tbody></table>';
+
+        const leaders = state.people
+          .filter((p) => p.active !== false && (roleGroup(p.role) === 'lead' || p.role === 'Counter Volunteer'))
+          .sort((a, b) => a.wing.localeCompare(b.wing) || a.name.localeCompare(b.name));
+
+        let lg = `<table class="hgrid"><thead><tr><th class="lbl">Name</th><th class="lbl">Role</th>${dates.map((d) => `<th>${fmtDate(d)}</th>`).join('')}</tr></thead><tbody>`;
+        leaders.forEach((p) => {
+          lg += `<tr><td class="lbl">${esc(p.name)}</td><td class="lbl">${esc(p.role)}${p.wing !== 'Leadership' ? ' (' + esc(p.wing) + ')' : ''}</td>`;
+          lg += dates.map((d) => {
+            const r = by(p.wing, d);
+            const mk = r && r.marks ? r.marks[p.id] : null;
+            return `<td>${mk === 'P' ? '<span class="text-teal-700 font-bold">P</span>' : mk === 'A' ? '<span class="text-red-700 font-bold">A</span>' : '—'}</td>`;
+          }).join('') + '</tr>';
+        });
+        lg += '</tbody></table>';
+        document.getElementById('hLeaders').innerHTML = lg;
+      }
+
+      // ---------- ADMIN USER AUTHENTICATION MANAGEMENT ----------
+      const revealedPwIds = new Set();
+
+      function renderAdminUsers() {
+        updatePendingAuthBadge();
+        if (!state.currentUser || state.currentUser.role !== 'Admin') return;
+        refreshFromLocalStorage();
+
+        // Populate Quick-fill dropdown from roster
+        const qf = document.getElementById('uQuickFill');
+        const rosterOpts = state.people
+          .filter((p) => p.active !== false)
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (${esc(p.wing)} • ${esc(p.role)})</option>`)
+          .join('');
+        qf.innerHTML = `<option value="">-- Select person --</option>${rosterOpts}`;
+
+        const pendingCount = state.users.filter((u) => u.status === 'pending').length;
+        const approvedCount = state.users.filter((u) => (u.status || 'approved') === 'approved').length;
+        const leadersCount = state.users.filter((u) => u.role !== 'Admin').length;
+        document.getElementById('auth-kpis').innerHTML = [
+          { lbl: 'Pending Authentication', val: pendingCount, cls: pendingCount > 0 ? 'text-amber-700 bg-amber-50 border-amber-200' : 'text-gray-700 bg-gray-50 border-gray-200' },
+          { lbl: 'Authenticated Accounts', val: approvedCount, cls: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
+          { lbl: 'Wingleaders & Leaders', val: leadersCount, cls: 'text-blue-700 bg-blue-50 border-blue-200' }
+        ].map((k) => `<div class="p-3 rounded-xl border ${k.cls}"><div class="text-xs font-semibold">${k.lbl}</div><div class="text-xl font-bold mt-0.5">${k.val}</div></div>`).join('');
+
+        const q = (document.getElementById('auth-search').value || '').trim().toLowerCase();
+        const flt = document.getElementById('auth-filter').value || 'all';
+
+        const filtered = state.users.filter((u) => {
+          const st = u.status || 'approved';
+          if (flt === 'pending' && st !== 'pending') return false;
+          if (flt === 'approved' && st !== 'approved') return false;
+          if (flt === 'disabled' && st !== 'disabled') return false;
+          if (flt === 'wingleader' && u.role !== 'Wingleader') return false;
+          if (flt === 'leader' && !['Leader', 'Coordinator'].includes(u.role)) return false;
+          if (q) {
+            const hay = `${u.name || ''} ${u.username || ''} ${u.phone || ''} ${u.role || ''} ${u.wing || ''}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        const listEl = document.getElementById('admin-users-list');
+        if (!filtered.length) {
+          listEl.innerHTML = '<div class="p-6 text-center text-xs text-gray-500 border border-dashed border-gray-200 rounded-xl">No matching Wingleader or Leader accounts found.</div>';
+          return;
+        }
+
+        listEl.innerHTML = `<table class="w-full text-xs text-left border-collapse">
+          <thead>
+            <tr class="border-b border-gray-200 uppercase text-gray-500 bg-gray-50">
+              <th class="py-2 px-3">Name</th>
+              <th class="py-2 px-3">Role / Wing</th>
+              <th class="py-2 px-3">Username</th>
+              <th class="py-2 px-3">Phone Number</th>
+              <th class="py-2 px-3">Password</th>
+              <th class="py-2 px-3">Status</th>
+              <th class="py-2 px-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-100">
+            ${filtered.map((u) => {
+              const key = u.id || u.username || u.phone || u.email;
+              const isSelf = state.currentUser && ((u.id && u.id === state.currentUser.id) || (u.username && u.username === state.currentUser.username));
+              const st = u.status || 'approved';
+              const showPw = revealedPwIds.has(key);
+              const badge = st === 'pending'
+                ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold">Pending</span>'
+                : st === 'disabled'
+                  ? '<span class="px-2 py-0.5 rounded-full bg-gray-200 text-gray-700 font-semibold">Disabled</span>'
+                  : '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">Authenticated</span>';
+              return `
+                <tr class="hover:bg-gray-50">
+                  <td class="py-2.5 px-3 font-semibold text-gray-900">${esc(u.name)}</td>
+                  <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-medium">${esc(u.role)}${u.role === 'Wingleader' ? ' (' + esc(u.wing) + ')' : ''}</span></td>
+                  <td class="py-2.5 px-3 font-mono text-gray-700">${esc(u.username || '—')}</td>
+                  <td class="py-2.5 px-3 font-mono text-gray-700">${esc(u.phone || '—')}</td>
+                  <td class="py-2.5 px-3">
+                    <div class="inline-flex items-center gap-1.5">
+                      <code class="px-1.5 py-0.5 rounded bg-gray-100 text-gray-800">${showPw ? esc(u.password || '') : '••••••••'}</code>
+                      <button type="button" data-toggle-pw="${esc(key)}" class="text-blue-600 hover:text-blue-800 font-semibold">${showPw ? 'Hide' : 'Show'}</button>
+                    </div>
+                  </td>
+                  <td class="py-2.5 px-3">${badge}</td>
+                  <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-2">
+                    ${st !== 'approved' ? `<button type="button" data-auth-user="${esc(key)}" class="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">Authenticate</button>` : ''}
+                    <button type="button" data-edit-user="${esc(key)}" class="text-blue-600 hover:text-blue-800 font-semibold">Edit</button>
+                    ${!isSelf && st === 'approved' ? `<button type="button" data-disable-user="${esc(key)}" class="text-amber-700 hover:text-amber-900 font-semibold">Disable</button>` : ''}
+                    ${isSelf ? '<span class="text-gray-400">Current</span>' : `<button type="button" data-del-user="${esc(key)}" class="text-red-600 hover:text-red-800 font-semibold">Remove</button>`}
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>`;
+      }
+
+      document.getElementById('auth-search').addEventListener('input', renderAdminUsers);
+      document.getElementById('auth-filter').addEventListener('change', renderAdminUsers);
+
+      document.getElementById('uQuickFill').addEventListener('change', (e) => {
+        const p = state.people.find((x) => x.id === e.target.value);
+        if (!p) return;
+        document.getElementById('auName').value = p.name;
+        document.getElementById('auUsername').value = p.name.toLowerCase().replace(/[^a-z0-9]+/g, '');
+        document.getElementById('auPhone').value = p.phone || '';
+        document.getElementById('auRole').value = p.role === 'Wingleader' ? 'Wingleader' : 'Leader';
+        document.getElementById('auWing').value = ['A1', 'A2', 'B', 'C1', 'C2', 'D', 'E'].includes(p.wing) ? p.wing : 'All';
+      });
+
+      document.getElementById('admin-user-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        refreshFromLocalStorage();
+        const name = document.getElementById('auName').value.trim();
+        const username = document.getElementById('auUsername').value.trim().toLowerCase();
+        const phone = normPhone(document.getElementById('auPhone').value);
+        const role = document.getElementById('auRole').value;
+        const wing = role === 'Wingleader' ? document.getElementById('auWing').value : 'All';
+        const password = document.getElementById('auPassword').value;
+
+        if (!name || !password) return showToast('Name and password are required', 'error');
+        if (!username && !phone) return showToast('Enter a username or 10-digit phone number', 'error');
+        if (phone && phone.length !== 10) return showToast('Phone must be 10 digits', 'error');
+        if (password.length < 6) return showToast('Password must be at least 6 characters', 'error');
+
+        if (phone && state.users.some((u) => normPhone(u.phone) === phone)) return showToast('Phone already in use', 'error');
+        if (username && state.users.some((u) => u.username && u.username.toLowerCase() === username)) return showToast('Username already in use', 'error');
+
+        state.users.push({ id: uid(), name, username, email: '', phone, password, role, wing, status: 'approved', createdAt: new Date().toISOString() });
+        saveUsersStore();
+        addAudit(`Added & authenticated ${name} (${role})`);
+        document.getElementById('admin-user-form').reset();
+        renderAdminUsers();
+        showToast(`${name} added & authenticated`, 'success');
+      });
+
+      document.getElementById('admin-users-list').addEventListener('click', async (e) => {
+        const toggleBtn = e.target.closest('button[data-toggle-pw]');
+        if (toggleBtn) {
+          const k = toggleBtn.dataset.togglePw;
+          if (revealedPwIds.has(k)) revealedPwIds.delete(k);
+          else revealedPwIds.add(k);
+          renderAdminUsers();
+          return;
+        }
+
+        const authBtn = e.target.closest('button[data-auth-user]');
+        if (authBtn) {
+          const key = authBtn.dataset.authUser;
+          const target = state.users.find((u) => (u.id || u.username || u.phone || u.email) === key);
+          if (!target) return;
+          target.status = 'approved';
+          saveUsersStore();
+          addAudit(`Authenticated ${target.name} (${target.role})`);
+          renderAdminUsers();
+          showToast(`${target.name} is now authenticated`, 'success');
+          return;
+        }
+
+        const disableBtn = e.target.closest('button[data-disable-user]');
+        if (disableBtn) {
+          const key = disableBtn.dataset.disableUser;
+          const target = state.users.find((u) => (u.id || u.username || u.phone || u.email) === key);
+          if (!target) return;
+          target.status = 'disabled';
+          saveUsersStore();
+          addAudit(`Disabled login for ${target.name}`);
+          renderAdminUsers();
+          showToast(`Disabled ${target.name}`, 'info');
+          return;
+        }
+
+        const editBtn = e.target.closest('button[data-edit-user]');
+        if (editBtn) {
+          const key = editBtn.dataset.editUser;
+          const target = state.users.find((u) => (u.id || u.username || u.phone || u.email) === key);
+          if (!target) return;
+          document.getElementById('eu-id').value = key;
+          document.getElementById('eu-name').value = target.name || '';
+          document.getElementById('eu-role').value = target.role || 'Wingleader';
+          document.getElementById('eu-wing').value = target.wing || 'All';
+          document.getElementById('eu-username').value = target.username || '';
+          document.getElementById('eu-phone').value = target.phone || '';
+          document.getElementById('eu-password').value = target.password || '';
+          document.getElementById('edit-user-modal').classList.remove('hidden');
+          return;
+        }
+
+        const delBtn = e.target.closest('button[data-del-user]');
+        if (!delBtn) return;
+        const key = delBtn.dataset.delUser;
+        const target = state.users.find((u) => (u.id || u.username || u.phone || u.email) === key);
+        if (!target) return;
+        const ok = await askConfirm('Remove login', `Remove login access for ${target.name}?`);
+        if (!ok) return;
+        state.users = state.users.filter((u) => (u.id || u.username || u.phone || u.email) !== key);
+        saveUsersStore();
+        addAudit(`Removed login account for ${target.name}`);
+        renderAdminUsers();
+        showToast('Login removed', 'info');
+      });
+
+      const closeEditModal = () => document.getElementById('edit-user-modal').classList.add('hidden');
+      document.getElementById('edit-user-close').addEventListener('click', closeEditModal);
+      document.getElementById('edit-user-cancel').addEventListener('click', closeEditModal);
+      document.getElementById('edit-user-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        refreshFromLocalStorage();
+        const key = document.getElementById('eu-id').value;
+        const target = state.users.find((u) => (u.id || u.username || u.phone || u.email) === key);
+        if (!target) return closeEditModal();
+
+        const name = document.getElementById('eu-name').value.trim();
+        const role = document.getElementById('eu-role').value;
+        const wing = role === 'Wingleader' ? document.getElementById('eu-wing').value : 'All';
+        const username = document.getElementById('eu-username').value.trim().toLowerCase();
+        const phone = normPhone(document.getElementById('eu-phone').value);
+        const password = document.getElementById('eu-password').value;
+
+        if (!name || !password) return showToast('Name and password are required', 'error');
+        if (!username && !phone) return showToast('Enter a username or 10-digit phone number', 'error');
+        if (phone && phone.length !== 10) return showToast('Phone must be 10 digits', 'error');
+        if (password.length < 6) return showToast('Password must be at least 6 characters', 'error');
+
+        if (phone && state.users.some((u) => u !== target && normPhone(u.phone) === phone)) return showToast('Phone already in use', 'error');
+        if (username && state.users.some((u) => u !== target && u.username && u.username.toLowerCase() === username)) return showToast('Username already in use', 'error');
+
+        target.name = name;
+        target.role = role;
+        target.wing = wing;
+        target.username = username;
+        target.phone = phone;
+        target.password = password;
+        target.status = 'approved';
+        saveUsersStore();
+        addAudit(`Updated & authenticated credentials for ${name}`);
+        closeEditModal();
+        renderAdminUsers();
+        showToast(`Saved credentials for ${name}`, 'success');
+      });
+
+      // ---------- DATA & AUDIT ----------
+      function renderData() {
+        refreshFromLocalStorage();
+        renderAdminUsers();
+        const l = state.audit.slice(-10).reverse();
+        document.getElementById('dLog').innerHTML = l.length
+          ? l.map((a) => `<li><span class="text-gray-400">${new Date(a.at).toLocaleString('en-GB')}:</span> <strong>${esc(a.by)}</strong> — ${esc(a.action)}</li>`).join('')
+          : '<li class="text-gray-400">No activity recorded yet.</li>';
+      }
+
+      document.getElementById('dExp').addEventListener('click', () => {
+        const o = { version: 2, exported: new Date().toISOString(), people: state.people, attendance: state.attendance, audit: state.audit, users: state.users };
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(o, null, 2)], { type: 'application/json' }));
+        a.download = `nlag-attendance-v2-${today()}.json`;
+        a.click();
+        showToast('JSON exported', 'success');
+      });
+
+      document.getElementById('dImp').addEventListener('change', async (e) => {
+        const f = e.target.files[0];
+        if (!f) return;
+        try {
+          const o = JSON.parse(await f.text());
+          if (!Array.isArray(o.people) || !Array.isArray(o.attendance)) throw new Error('Invalid');
+          const ok = await askConfirm('Import JSON', 'Replace all people, attendance, and activity logs on this device with this file?');
+          if (!ok) { e.target.value = ''; return; }
+          state.people = o.people;
+          state.attendance = o.attendance.map((r) => ({ headcount: null, ...r }));
+          state.audit = Array.isArray(o.audit) ? o.audit : [];
+          if (Array.isArray(o.users) && o.users.length) {
+            state.users = o.users;
+            saveUsersStore();
+          }
+          storageSet(STORAGE_ATT_KEY, state.attendance);
+          savePeopleStore();
+          addAudit('Imported ' + f.name);
+          renderData();
+          showToast('Import complete', 'success');
+        } catch {
+          showToast('That file is not a valid export.', 'error');
+        }
+        e.target.value = '';
+      });
+
+      document.getElementById('dReseed').addEventListener('click', async () => {
+        const ok = await askConfirm('Restore Default Seed Roster', 'Restore the 35 default NLAG leaders and volunteers? Existing attendance records will be kept.');
+        if (!ok) return;
+        state.people = CFG.seedPeople.map((p) => ({ ...p }));
+        savePeopleStore();
+        addAudit('Restored default seed roster');
+        renderData();
+        showToast('Default roster restored', 'success');
+      });
+
+      document.getElementById('dReset').addEventListener('click', async () => {
+        const ok = await askConfirm('Delete All Data', 'Delete all people, attendance records, and activity logs on this device?');
+        if (!ok) return;
+        state.people = [];
+        state.attendance = [];
+        state.audit = [];
+        savePeopleStore();
+        storageSet(STORAGE_ATT_KEY, []);
+        storageSet(STORAGE_AUDIT_KEY, []);
+        notifyLocalTabs();
+        renderData();
+        showToast('All data deleted', 'info');
+      });
+
+      // Live DB event listeners
+      document.getElementById('db-status-btn').addEventListener('click', () => showTab('data'));
+      document.getElementById('db-provider').addEventListener('change', refreshDbUiState);
+      document.getElementById('copy-sql-btn').addEventListener('click', () => {
+        const sql = document.getElementById('supabase-sql-code').textContent;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(sql).then(() => showToast('SQL copied', 'success'), () => showToast('Copy failed', 'error'));
+        }
+      });
+
+      document.getElementById('db-connect-btn').addEventListener('click', async () => {
+        const provider = document.getElementById('db-provider').value;
+        const url = document.getElementById('db-url').value.trim();
+        const key = document.getElementById('db-key').value.trim();
+        const autoSync = document.getElementById('db-autosync').checked;
+        if (!url.startsWith('https://')) {
+          setDbStatus('error', 'Please enter a valid HTTPS database URL.');
+          return;
+        }
+        if (provider === 'supabase' && !key) {
+          setDbStatus('error', 'Supabase requires your project anon public key.');
+          return;
+        }
+        dbConfig = { provider, url, key, autoSync };
+        storageSet(STORAGE_DB_CFG_KEY, dbConfig);
+        refreshDbUiState();
+        const ok = await pullFromLiveDb(false);
+        if (ok) {
+          await pushToLiveDb(true);
+          startAutoSyncTimer();
+        }
+      });
+
+      document.getElementById('db-pull-btn').addEventListener('click', () => pullFromLiveDb(false));
+      document.getElementById('db-push-btn').addEventListener('click', () => pushToLiveDb(false));
+      document.getElementById('db-disconnect-btn').addEventListener('click', () => {
+        dbConfig = null;
+        storageRemove(STORAGE_DB_CFG_KEY);
+        if (syncTimer) clearInterval(syncTimer);
+        syncTimer = null;
+        setDbStatus('local');
+        refreshDbUiState();
+        document.getElementById('db-last-sync').textContent = '';
+        showToast('Disconnected from live database', 'info');
+      });
+
+      // Restore session if present
+      const savedSession = storageGet(STORAGE_SESSION_KEY, null);
+      if (savedSession) {
+        const matched = state.users.find((u) =>
+          (savedSession.id && u.id === savedSession.id) ||
+          (savedSession.email && u.email && u.email.toLowerCase() === savedSession.email.toLowerCase()) ||
+          (savedSession.phone && u.phone && normPhone(u.phone) === normPhone(savedSession.phone)) ||
+          (savedSession.username && u.username && u.username.toLowerCase() === savedSession.username.toLowerCase())
+        );
+        if (matched) enterApp(matched, true);
+      }
+
+      if (window.lucide) window.lucide.createIcons();
+    })();
+  </script>
+</body>
+</html>

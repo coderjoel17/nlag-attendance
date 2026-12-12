@@ -160,7 +160,7 @@
           Sign In
         </button>
 
-        <div class="pt-3 border-t border-gray-100 text-xs text-gray-500 bg-gray-50 -mx-6 -mb-6 px-6 py-3.5 leading-relaxed">
+        <div id="demo-admin-footer" class="pt-3 border-t border-gray-100 text-xs text-gray-500 bg-gray-50 -mx-6 -mb-6 px-6 py-3.5 leading-relaxed">
           <span class="font-semibold text-gray-700">Demo Admin:</span>
           Username <code class="bg-white px-1.5 py-0.5 rounded border border-gray-200 text-gray-800">admin</code> or Phone
           <code class="bg-white px-1.5 py-0.5 rounded border border-gray-200 text-gray-800">9999999999</code> • Password
@@ -1318,7 +1318,7 @@
         const lowerId = identifier.toLowerCase();
         const digitsId = normPhone(identifier);
         let user = findUserByIdentifier(identifier, password);
-        if ((!user || (user.password !== password && user.password !== password.trim())) &&
+        if (!user &&
             (lowerId === 'admin' || digitsId === '9999999999' || lowerId === 'admin@nlag.org') &&
             password.trim() === 'nlag2026') {
           user = { ...DEFAULT_USERS[0] };
@@ -2415,6 +2415,14 @@
         a.click();
         showToast('Downloaded pre-connected index.html for GitHub', 'success');
       });
+
+      // Hide Demo Admin hint & button on pre-connected production builds
+      if (DEFAULT_DB_CONFIG.url) {
+        const fillBtn = document.getElementById('fill-demo-btn');
+        const demoFooter = document.getElementById('demo-admin-footer');
+        if (fillBtn) fillBtn.classList.add('hidden');
+        if (demoFooter) demoFooter.classList.add('hidden');
+      }
 
       // Pull from pre-configured Live DB on startup (so Wingleaders can log in immediately)
       if (dbConfig && dbConfig.url) {

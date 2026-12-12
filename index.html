@@ -292,7 +292,7 @@
           <button type="button" data-tab="ppl" class="tab-btn px-3 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-gray-500 hover:text-gray-800 whitespace-nowrap">People</button>
           <button type="button" data-tab="rep" class="tab-btn px-3 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-gray-500 hover:text-gray-800 whitespace-nowrap">Report</button>
           <button type="button" data-tab="hist" class="tab-btn px-3 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-gray-500 hover:text-gray-800 whitespace-nowrap">History</button>
-          <button type="button" data-tab="data" class="tab-btn px-3 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-gray-500 hover:text-gray-800 whitespace-nowrap">Data</button>
+          <button id="tab-btn-data" type="button" data-tab="data" class="hidden tab-btn px-3 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-gray-500 hover:text-gray-800 whitespace-nowrap">Data</button>
           <button id="tab-btn-auth" type="button" data-tab="auth" class="hidden tab-btn px-3 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-gray-500 hover:text-gray-800 whitespace-nowrap">Authentication <span id="pending-auth-badge" class="hidden ml-1 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-amber-100 text-amber-800">0</span></button>
         </div>
       </nav>
@@ -578,6 +578,9 @@
             <button id="db-disconnect-btn" type="button" class="hidden px-3.5 py-2 rounded-lg border border-red-200 bg-white hover:bg-red-50 text-red-600 text-xs font-semibold">
               Disconnect
             </button>
+            <button id="db-export-html-btn" type="button" class="hidden px-3.5 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold">
+              Download index.html (Pre-connected)
+            </button>
             <span id="db-last-sync" class="text-xs text-gray-500 ml-auto"></span>
           </div>
         </div>
@@ -794,6 +797,7 @@
 
   <script>
     (function () {
+      const INITIAL_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
       const STORAGE_USERS_KEY = 'nlag_users_v2';
       const STORAGE_SESSION_KEY = 'nlag_session_v2';
       const STORAGE_PEOPLE_KEY = 'nlag_people_v2';
@@ -855,6 +859,9 @@
       const DEFAULT_USERS = [
         { id: 'u_admin', name: 'Joel Samuel', username: 'admin', email: 'admin@nlag.org', phone: '9999999999', password: 'nlag2026', role: 'Admin', wing: 'All', status: 'approved' }
       ];
+
+      // Pre-configured Live DB settings (auto-populated when exported via "Download index.html (Pre-connected)")
+      const DEFAULT_DB_CONFIG = { provider: 'supabase', url: '', key: '', autoSync: true };
 
       const VOL_ROLES = ['Volunteer', 'Counter Volunteer'];
       const LEAD_ROLES = ['Wingleader', 'leader', 'Section Leader', 'Service & Offering Leader', 'Welcome Team/Counter Leader'];
@@ -946,7 +953,7 @@
       if (!Array.isArray(state.attendance)) state.attendance = [];
       if (!Array.isArray(state.audit)) state.audit = [];
 
-      let dbConfig = storageGet(STORAGE_DB_CFG_KEY, null);
+      let dbConfig = storageGet(STORAGE_DB_CFG_KEY, null) || (DEFAULT_DB_CONFIG.url ? { ...DEFAULT_DB_CONFIG } : null);
       let syncTimer = null;
 
       // Read latest local storage into memory (prevents stale cross-tab overwrites)
@@ -1184,6 +1191,7 @@
         document.getElementById('db-pull-btn').classList.toggle('hidden', !connected);
         document.getElementById('db-push-btn').classList.toggle('hidden', !connected);
         document.getElementById('db-disconnect-btn').classList.toggle('hidden', !connected);
+        document.getElementById('db-export-html-btn').classList.toggle('hidden', !connected);
         if (connected) {
           document.getElementById('db-provider').value = dbConfig.provider || 'firebase';
           document.getElementById('db-url').value = dbConfig.url || '';
@@ -1396,6 +1404,7 @@
 
         const isAdmin = user.role === 'Admin';
         document.getElementById('dAdmin').classList.toggle('hidden', !isAdmin);
+        document.getElementById('tab-btn-data').classList.toggle('hidden', !isAdmin);
         document.getElementById('tab-btn-auth').classList.toggle('hidden', !isAdmin);
         updatePendingAuthBadge();
 
@@ -1424,7 +1433,7 @@
       // Tabs
       function showTab(tab) {
         if (!dbConfig || !dbConfig.url) refreshFromLocalStorage();
-        if (tab === 'auth' && (!state.currentUser || state.currentUser.role !== 'Admin')) tab = 'att';
+        if ((tab === 'auth' || tab === 'data') && (!state.currentUser || state.currentUser.role !== 'Admin')) tab = 'att';
         state.activeTab = tab;
         ['dash', 'att', 'ppl', 'rep', 'hist', 'data', 'auth'].forEach((t) => {
           const el = document.getElementById('v-' + t);
@@ -2341,7 +2350,9 @@
       });
 
       // Live DB event listeners
-      document.getElementById('db-status-btn').addEventListener('click', () => showTab('data'));
+      document.getElementById('db-status-btn').addEventListener('click', () => {
+        if (state.currentUser && state.currentUser.role === 'Admin') showTab('data');
+      });
       document.getElementById('db-provider').addEventListener('change', refreshDbUiState);
       document.getElementById('copy-sql-btn').addEventListener('click', () => {
         const sql = document.getElementById('supabase-sql-code').textContent;
@@ -2385,6 +2396,31 @@
         document.getElementById('db-last-sync').textContent = '';
         showToast('Disconnected from live database', 'info');
       });
+
+      document.getElementById('db-export-html-btn').addEventListener('click', () => {
+        if (!dbConfig || !dbConfig.url) return showToast('Connect to Supabase or Firebase first', 'error');
+        const cfgJson = JSON.stringify({
+          provider: dbConfig.provider || 'supabase',
+          url: dbConfig.url,
+          key: dbConfig.key || '',
+          autoSync: dbConfig.autoSync !== false
+        });
+        const outHtml = INITIAL_HTML.replace(
+          /const DEFAULT_DB_CONFIG = \{[^;]+\};/,
+          `const DEFAULT_DB_CONFIG = ${cfgJson};`
+        );
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([outHtml], { type: 'text/html;charset=utf-8' }));
+        a.download = 'index.html';
+        a.click();
+        showToast('Downloaded pre-connected index.html for GitHub', 'success');
+      });
+
+      // Pull from pre-configured Live DB on startup (so Wingleaders can log in immediately)
+      if (dbConfig && dbConfig.url) {
+        pullFromLiveDb(true);
+        startAutoSyncTimer();
+      }
 
       // Restore session if present
       const savedSession = storageGet(STORAGE_SESSION_KEY, null);

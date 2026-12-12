@@ -895,6 +895,12 @@
       const today = () => new Date().toLocaleDateString('en-CA');
       const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
       const normPhone = (p) => String(p || '').replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
+      const maskPhone = (p) => {
+        const s = String(p || '');
+        if (!s) return '—';
+        if (state.currentUser && state.currentUser.role === 'Admin') return s;
+        return s.length > 4 ? '••••••' + s.slice(-4) : '••••';
+      };
       const ord = (n) => {
         const s = ['th', 'st', 'nd', 'rd'];
         const v = n % 100;
@@ -934,7 +940,7 @@
           }
           return copy;
         }) : [];
-        if (!arr.some((u) => u.id === 'u_admin' || (u.username && u.username.toLowerCase() === 'admin'))) {
+        if (!DEFAULT_DB_CONFIG.url && !arr.some((u) => u.id === 'u_admin' || (u.username && u.username.toLowerCase() === 'admin'))) {
           arr.unshift({ ...DEFAULT_USERS[0] });
           changed = true;
         }
@@ -955,6 +961,8 @@
 
       let dbConfig = storageGet(STORAGE_DB_CFG_KEY, null) || (DEFAULT_DB_CONFIG.url ? { ...DEFAULT_DB_CONFIG } : null);
       let syncTimer = null;
+      let attDirty = false;
+      let lastSyncedUpdatedAt = null;
 
       // Read latest local storage into memory (prevents stale cross-tab overwrites)
       function refreshFromLocalStorage() {
@@ -1122,11 +1130,30 @@
           }
 
           if (payload && typeof payload === 'object') {
-            if (Array.isArray(payload.people)) { state.people = payload.people; storageSet(STORAGE_PEOPLE_KEY, state.people); }
-            if (Array.isArray(payload.attendance)) { state.attendance = payload.attendance; storageSet(STORAGE_ATT_KEY, state.attendance); }
-            if (Array.isArray(payload.audit)) { state.audit = payload.audit; storageSet(STORAGE_AUDIT_KEY, state.audit); }
-            if (Array.isArray(payload.users) && payload.users.length) { state.users = payload.users; storageSet(STORAGE_USERS_KEY, state.users); }
-            renderActiveTab();
+            const sameStamp = Boolean(silent && payload.updatedAt && payload.updatedAt === lastSyncedUpdatedAt);
+            if (!sameStamp) {
+              if (payload.updatedAt) lastSyncedUpdatedAt = payload.updatedAt;
+              if (Array.isArray(payload.people)) { state.people = payload.people; storageSet(STORAGE_PEOPLE_KEY, state.people); }
+              if (Array.isArray(payload.attendance)) { state.attendance = payload.attendance; storageSet(STORAGE_ATT_KEY, state.attendance); }
+              if (Array.isArray(payload.audit)) { state.audit = payload.audit; storageSet(STORAGE_AUDIT_KEY, state.audit); }
+              if (Array.isArray(payload.users) && payload.users.length) { state.users = payload.users; storageSet(STORAGE_USERS_KEY, state.users); }
+
+              if (state.currentUser) {
+                if (!silent) {
+                  renderActiveTab();
+                } else if (state.activeTab === 'att') {
+                  const activeEl = document.activeElement;
+                  const typingInAtt = activeEl && document.getElementById('v-att').contains(activeEl);
+                  if (attDirty || typingInAtt) renderAttendanceCalculation();
+                  else loadMarks();
+                } else {
+                  const activeEl = document.activeElement;
+                  const tabSection = document.getElementById('v-' + state.activeTab);
+                  const isEditing = activeEl && tabSection && tabSection.contains(activeEl) && ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName);
+                  if (!isEditing) renderActiveTab();
+                }
+              }
+            }
           }
           setDbStatus('connected');
           const ts = document.getElementById('db-last-sync');
@@ -1308,17 +1335,20 @@
         return matches[0];
       }
 
-      loginForm.addEventListener('submit', (e) => {
+      loginForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         clearAuthAlert();
         const identifier = document.getElementById('login-identifier').value.trim();
         const password = document.getElementById('login-password').value;
         const remember = document.getElementById('remember-me').checked;
         if (!identifier || !password) return showAuthAlert('Enter your username or phone number and password.');
+        if (dbConfig && dbConfig.url && !lastSyncedUpdatedAt) {
+          await pullFromLiveDb(true);
+        }
         const lowerId = identifier.toLowerCase();
         const digitsId = normPhone(identifier);
         let user = findUserByIdentifier(identifier, password);
-        if (!user &&
+        if (!DEFAULT_DB_CONFIG.url && !user &&
             (lowerId === 'admin' || digitsId === '9999999999' || lowerId === 'admin@nlag.org') &&
             password.trim() === 'nlag2026') {
           user = { ...DEFAULT_USERS[0] };
@@ -1594,6 +1624,7 @@
       const membersOf = (w) => state.people.filter((p) => p.active !== false && p.wing === w).sort((a, b) => a.name.localeCompare(b.name));
 
       function loadMarks() {
+        attDirty = false;
         refreshFromLocalStorage();
         const rec = state.attendance.find((r) => r.key === attKey());
         state.marks = rec ? { ...rec.marks } : {};
@@ -1616,7 +1647,7 @@
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-white border border-gray-200 rounded-xl px-4 py-3 shadow-sm">
                 <div>
                   <div class="font-semibold text-sm text-gray-900">${esc(p.name)}</div>
-                  <div class="text-xs text-gray-500">${esc(p.role)} • ${esc(p.phone)}</div>
+                  <div class="text-xs text-gray-500">${esc(p.role)} • ${esc(maskPhone(p.phone))}</div>
                 </div>
                 <div class="grid grid-cols-2 sm:inline-flex w-full sm:w-auto rounded-lg overflow-hidden border border-gray-300" data-id="${esc(p.id)}">
                   <button type="button" data-v="P" class="px-4 py-2.5 sm:py-1.5 text-xs font-semibold transition-colors ${mk === 'P' ? 'bg-teal-700 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'}">Present</button>
@@ -1661,23 +1692,29 @@
         loadMarks();
       });
       document.getElementById('aWing').addEventListener('change', loadMarks);
-      document.getElementById('aHc').addEventListener('input', renderAttendanceCalculation);
+      document.getElementById('aHc').addEventListener('input', () => {
+        attDirty = true;
+        renderAttendanceCalculation();
+      });
 
       document.getElementById('aList').addEventListener('click', (e) => {
         const b = e.target.closest('button[data-v]');
         if (!b) return;
+        attDirty = true;
         state.marks[b.parentElement.dataset.id] = b.dataset.v;
         renderAtt();
         renderAttendanceCalculation();
       });
 
       document.getElementById('aAll').addEventListener('click', () => {
+        attDirty = true;
         membersOf(document.getElementById('aWing').value).forEach((p) => { state.marks[p.id] = 'P'; });
         renderAtt();
         renderAttendanceCalculation();
       });
 
       document.getElementById('aSave').addEventListener('click', () => {
+        attDirty = false;
         const w = document.getElementById('aWing').value;
         const m = membersOf(w);
         if (!m.length) return showToast('No members in this wing', 'error');
@@ -1749,13 +1786,13 @@
       function renderPpl() {
         refreshFromLocalStorage();
         const q = document.getElementById('pQ').value.toLowerCase();
-        const ws = [...allowedWings(), 'none'];
+        const isAdmin = state.currentUser && state.currentUser.role === 'Admin';
+        const ws = isAdmin ? [...allowedWings(), 'none'] : allowedWings();
         const list = state.people
-          .filter((p) => ws.includes(p.wing) && (p.name + p.phone).toLowerCase().includes(q))
+          .filter((p) => ws.includes(p.wing) && (p.name + (isAdmin ? p.phone : '')).toLowerCase().includes(q))
           .sort((a, b) => a.wing.localeCompare(b.wing) || a.name.localeCompare(b.name));
 
         document.getElementById('pTotalCount').textContent = `${list.length} people`;
-        const isAdmin = state.currentUser && state.currentUser.role === 'Admin';
         document.getElementById('pList').innerHTML = list.length
           ? `<table class="w-full text-sm text-left border-collapse">
               <thead>
@@ -1772,7 +1809,7 @@
                 ${list.map((p) => `
                   <tr class="hover:bg-gray-50">
                     <td class="py-2 px-3 font-medium text-gray-900">${esc(p.name)}</td>
-                    <td class="py-2 px-3 text-gray-600">${esc(p.phone)}</td>
+                    <td class="py-2 px-3 text-gray-600">${esc(maskPhone(p.phone))}</td>
                     <td class="py-2 px-3 text-gray-600">${esc(p.service || CFG.defaultService)}</td>
                     <td class="py-2 px-3"><span class="px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700">${esc(p.wing)}</span></td>
                     <td class="py-2 px-3">${p.role === 'Counter Volunteer' ? '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-cyan-100 text-cyan-800">Counter Volunteer</span>' : `<span class="text-gray-600">${esc(p.role)}</span>`}</td>
